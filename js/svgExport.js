@@ -19,7 +19,9 @@ window.CronoVector = (function() {
     const leadOutMm = geo.leadOutMm ?? geo.pufferRightMm;
     const designFontKey = design ? window.CronoDesigns.fontKey(state) : null;
     const designFont = design
-      ? window.CronoEmbeddedFonts[designFontKey === 'architect' || designFontKey === 'custom' ? 'sans' : designFontKey]
+      ? (window.CronoFonts && window.CronoFonts.getFontData
+        ? window.CronoFonts.getFontData(designFontKey)
+        : window.CronoEmbeddedFonts[designFontKey === 'architect' || designFontKey === 'custom' ? 'sans' : designFontKey])
       : null;
 
     let svg = [
@@ -144,7 +146,7 @@ window.CronoVector = (function() {
     if (geo.separatorWidthMm > 0) {
       const separator = state.monthSeparators[geo.monthLayout];
       const color = separator.colorMode === 'paper' ? state.paperColor : separator.color;
-      const topMm = separator.header ? 0 : geo.hDayMm;
+      const topMm = separator.header ? 0 : geo.daysTopMm;
       for (let i = 1; i < 14; i++) {
         svg.push(`  <rect x="${leadInMm + i * geo.bMonthMm - geo.separatorWidthMm / 2}" y="${topMm}" width="${geo.separatorWidthMm}" height="${hMm - topMm}" fill="${state.paperColor || '#ffffff'}"/>`);
         svg.push(`  <rect x="${leadInMm + i * geo.bMonthMm - geo.separatorWidthMm / 2}" y="${topMm}" width="${geo.separatorWidthMm}" height="${hMm - topMm}" fill="${color}"/>`);
@@ -152,8 +154,14 @@ window.CronoVector = (function() {
     }
 
     // Puffer Beschriftungen
-    svg.push(`  <text x="${leadInMm / 2}" y="${hMm / 2}" transform="rotate(-90 ${leadInMm / 2} ${hMm / 2})" text-anchor="middle" fill="${design ? state.colorText : '#94a3b8'}" font-size="3mm">WICKEL-PUFFER (MONTAGE)</text>`);
-    svg.push(`  <text x="${wMm - leadOutMm / 2}" y="${hMm / 2}" transform="rotate(-90 ${wMm - leadOutMm / 2} ${hMm / 2})" text-anchor="middle" fill="${design ? state.colorText : '#94a3b8'}" font-size="3mm">WICKEL-PUFFER (MONTAGE)</text>`);
+    if (window.CronoDesigns && window.CronoDesigns.printLayout(state)) {
+      for (const side of ['left', 'right']) {
+        svg.push(...window.CronoDesigns.svgCommands(window.CronoDesigns.bufferCommands(state, geo, side), designFont.family));
+      }
+    } else {
+      svg.push(`  <text x="${leadInMm / 2}" y="${hMm / 2}" transform="rotate(-90 ${leadInMm / 2} ${hMm / 2})" text-anchor="middle" fill="${design ? state.colorText : '#94a3b8'}" font-size="3mm">WICKEL-PUFFER (MONTAGE)</text>`);
+      svg.push(`  <text x="${wMm - leadOutMm / 2}" y="${hMm / 2}" transform="rotate(-90 ${wMm - leadOutMm / 2} ${hMm / 2})" text-anchor="middle" fill="${design ? state.colorText : '#94a3b8'}" font-size="3mm">WICKEL-PUFFER (MONTAGE)</text>`);
+    }
 
     if (qrData) {
       const { qr, count, size, moduleSize, x, y } = qrData;
@@ -220,7 +228,7 @@ window.CronoVector = (function() {
     const offState = {
       ...state,
       viewMode: 'banner',
-      zoom: (offCanvas.height / (state.hVisible * 20))
+      zoom: dpm / 2
     };
 
     const renderOptions = { showViewportOverlay: false, pixelRatio: 1, updateUi: false };

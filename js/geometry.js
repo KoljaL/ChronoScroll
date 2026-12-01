@@ -8,7 +8,7 @@ window.CronoGeometry = (function() {
 
   function calculate(state) {
     const bVisible = Math.max(10, parseFloat(state.bVisible) || 42.0); // cm
-    const hVisible = Math.max(10, parseFloat(state.hVisible) || 30.0); // cm
+    const hVisible = Math.max(10, parseFloat(state.hVisible) || 29.7); // cm
     const left = parseFloat(state.pufferLeft ?? state.puffer);
     const right = parseFloat(state.pufferRight ?? state.puffer);
     const pufferLeft = Math.max(0, Number.isFinite(left) ? left : 15.0); // cm
@@ -24,7 +24,17 @@ window.CronoGeometry = (function() {
     const monthLayout = state.monthLayout === 'double' ? 'double' : 'single';
     const dayColumns = monthLayout === 'double' ? 2 : 1;
     const daysPerColumn = monthLayout === 'double' ? 16 : 31;
-    const hDay = hVisible / (daysPerColumn + 1);
+    const newMode = ['wochenagenda', 'notizatelier', 'fokus'].includes(state.designStyle);
+    const headerHeightMm = state.headerHeightMm == null
+      ? (newMode ? 22 : hVisible / (daysPerColumn + 1) * 10) : Number(state.headerHeightMm);
+    if (!Number.isFinite(headerHeightMm) ||
+        (state.headerHeightMm != null && (headerHeightMm < 18 || headerHeightMm > 40))) {
+      throw new Error('Die Kopfzone muss zwischen 18 und 40 mm hoch sein.');
+    }
+    const hDay = state.headerHeightMm == null && !newMode
+      ? hVisible / (daysPerColumn + 1) : (hVisible - headerHeightMm / 10) / daysPerColumn;
+    const layoutError = getLayoutError(state);
+    if (layoutError) throw new Error(layoutError);
 
     function getDayPosition(dayNum) {
       if (dayColumns === 1) return { column: 0, row: dayNum - 1 };
@@ -50,6 +60,12 @@ window.CronoGeometry = (function() {
       const leftInset = monthIndex > 0 ? separatorWidth / 2 : 0;
       const rightInset = monthIndex < 13 ? separatorWidth / 2 : 0;
       const contentWidth = bMonth - leftInset - rightInset;
+      const notesWidthMm = state.designStyle === 'notizatelier' ? contentWidth * 10 * 0.32 : 0;
+      const listWidthMm = contentWidth * 10 - notesWidthMm;
+      const dateWidthMm = state.designStyle === 'kursbuch' ? 29 : 23;
+      const weekWidthMm = state.designStyle === 'wochenagenda' ? 18 : 0;
+      const planningLeftMm = state.designStyle === 'gantt' || (state.designStyle === 'classic' && subColumns > 1)
+        ? 36 : dateWidthMm + weekWidthMm;
       return {
         leftInset,
         rightInset,
@@ -58,7 +74,14 @@ window.CronoGeometry = (function() {
         leftInsetMm: leftInset * 10,
         rightInsetMm: rightInset * 10,
         contentWidthMm: contentWidth * 10,
-        dayColumnWidthMm: contentWidth * 10 / dayColumns
+        dayColumnWidthMm: contentWidth * 10 / dayColumns,
+        listWidthMm,
+        notesWidthMm,
+        dateWidthMm,
+        weekWidthMm,
+        planningLeftMm,
+        planningWidthMm: listWidthMm / dayColumns - planningLeftMm,
+        laneWidthMm: (listWidthMm / dayColumns - planningLeftMm) / subColumns
       };
     }
     
@@ -111,6 +134,9 @@ window.CronoGeometry = (function() {
       hVisibleMm,
       bMonthMm,
       hDayMm,
+      headerHeightMm,
+      daysTopMm: headerHeightMm,
+      getDayTopMm: dayNum => headerHeightMm + getDayPosition(dayNum).row * hDayMm,
       pufferLeftMm,
       pufferRightMm,
       windingAllowanceLeftMm,
@@ -125,6 +151,18 @@ window.CronoGeometry = (function() {
       roundDowelLengthCm,
       backingBoardCm
     };
+  }
+
+  function getLayoutError(state) {
+    const dedicated = ['wochenagenda', 'notizatelier', 'fokus'].includes(state.designStyle);
+    if ((dedicated || (state.designStyle === 'gantt' && state.headerHeightMm != null)) &&
+        state.monthLayout === 'double') {
+      return 'Diese Darstellung benötigt eine einspaltige Tagesliste. Bitte zuerst „1 Spalte“ wählen.';
+    }
+    if (dedicated && (state.subColumns ?? 1) !== 1) {
+      return 'Diese Darstellung hat eigene Inhaltsbereiche. Bitte unter „Zusatzspalten“ zuerst „1 (keine Zusatzteilung)“ wählen.';
+    }
+    return '';
   }
 
   // ISO 8601 Kalenderwoche ermitteln (Donnerstag-Regel)
@@ -189,6 +227,7 @@ window.CronoGeometry = (function() {
 
   return {
     calculate,
+    getLayoutError,
     getISOWeek,
     flattenColor,
     calendarFilename,

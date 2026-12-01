@@ -35,7 +35,7 @@ window.CronoShare = (function() {
     ['colorGrid', color], ['colorText', color], ['colorSaturdayBg', color],
     ['colorSaturdayText', color], ['colorSundayBg', color], ['colorSundayText', color],
     ['colorWeekendBg', color], ['colorWeekendText', color],
-    ['designStyle', choice('classic', 'midcentury', 'bauhaus', 'gantt', 'zen', 'kursbuch')],
+    ['designStyle', choice('classic', 'midcentury', 'bauhaus', 'gantt', 'zen', 'kursbuch', 'wochenagenda', 'notizatelier', 'fokus')],
     ['themeKey', value => value === null || value === '' ||
       !!(window.CronoThemes && window.CronoThemes.isValidKey(value))],
     ['categoryColors', categoryColors],
@@ -47,7 +47,8 @@ window.CronoShare = (function() {
     ['paperGrammage', number(60, 250)],
     ['windingAllowanceLeftMm', number(0, 200)],
     ['windingAllowanceRightMm', number(0, 200)],
-    ['cropMarkStyle', choice('none', 'corners', 'lines')]
+    ['cropMarkStyle', choice('none', 'corners', 'lines')],
+    ['headerHeightMm', value => value === null || number(18, 40)(value)]
   ];
   const separatorFields = [
     ['enabled', boolean], ['widthMm', number(0.1, 20)],
@@ -62,9 +63,14 @@ window.CronoShare = (function() {
         'windingAllowanceLeftMm',
         'windingAllowanceRightMm',
         'cropMarkStyle',
+        'headerHeightMm',
       ].includes(name) && state[name] === undefined) return;
       if (!valid(state[name])) errors.push(name);
     });
+    if (window.CronoGeometry && typeof window.CronoGeometry.getLayoutError === 'function') {
+      const layoutError = window.CronoGeometry.getLayoutError(state);
+      if (layoutError) errors.push(layoutError);
+    }
     const optionalPhase3Fields = [
       ['paperGrammage', number(60, 250)],
       ['windingAllowanceLeftMm', number(0, 200)],
@@ -132,6 +138,7 @@ window.CronoShare = (function() {
       if (name === 'cropMarkStyle' && value === undefined) {
         value = state.showCropMarks ? 'corners' : 'none';
       }
+      if (name === 'headerHeightMm') value = value ?? null;
       if (name === 'year' && nextYear) value++;
       if (name === 'bannerCustomTitle' && nextYear && typeof value === 'string') {
         value = value.replace(new RegExp(`(^|[^0-9])${state.year}(?=[^0-9]|$)`, 'g'), `$1${state.year + 1}`);
@@ -139,6 +146,10 @@ window.CronoShare = (function() {
       if (!valid(value)) throw new Error(`Ungültige Einstellung: ${name}.`);
       return value;
     });
+    if (window.CronoGeometry && typeof window.CronoGeometry.getLayoutError === 'function') {
+      const layoutError = window.CronoGeometry.getLayoutError(state);
+      if (layoutError) throw new Error(layoutError);
+    }
     if (!Object.hasOwn(regions, state.country) || !regions[state.country].includes(state.bundesland)) {
       throw new Error('Ungültiges Land oder ungültige Region.');
     }
@@ -161,12 +172,19 @@ window.CronoShare = (function() {
     return createUrl(state, true);
   }
 
-  function restore(search, state) {
+  function restore(search, target) {
     const params = new URLSearchParams(search);
     const encoded = params.get('config');
     if (!encoded || params.getAll('config').length !== 1) return;
     const data = decode(encoded);
     if (!Array.isArray(data) || data.length !== 5 || data[0] !== 1 || !Array.isArray(data[1])) return;
+    const state = {
+      ...target,
+      monthSeparators: {
+        single: { ...target.monthSeparators?.single },
+        double: { ...target.monthSeparators?.double }
+      }
+    };
     const designIndex = fields.findIndex(([name]) => name === 'designStyle');
     const themeIndex = fields.findIndex(([name]) => name === 'themeKey');
     if (data[1].length <= designIndex) state.designStyle = 'classic';
@@ -175,6 +193,7 @@ window.CronoShare = (function() {
     state.windingAllowanceLeftMm = 0;
     state.windingAllowanceRightMm = 0;
     state.cropMarkStyle = state.showCropMarks ? 'corners' : 'none';
+    state.headerHeightMm = null;
     fields.forEach(([name, valid], index) => {
       if (valid(data[1][index])) state[name] = data[1][index];
     });
@@ -196,6 +215,11 @@ window.CronoShare = (function() {
         });
       });
     }
+    if (window.CronoGeometry && typeof window.CronoGeometry.getLayoutError === 'function') {
+      const error = window.CronoGeometry.getLayoutError(state);
+      if (error) return `Der Konfigurationslink wurde nicht geladen: ${error}`;
+    }
+    Object.assign(target, state);
   }
 
   return {

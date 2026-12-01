@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "presets:generate": "node scripts/generate-preset-catalog.js",
+    "print:proof": "node scripts/print-proof.js",
     "test": "node --test tests/*.test.js"
   },
   "devDependencies": {

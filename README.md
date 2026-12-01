@@ -99,15 +99,16 @@ Alle Abmessungen leiten sich dynamisch von der montierten Schreibplatte ab:
 | :------------------------------ | :------------------- | :---------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------- |
 | **Plattenbreite (Sichtbreite)** | $B_{\text{visible}}$ | Lichte Weite der 3 sichtbaren Monate                                                                                                | $42{,}0\text{ cm}$                      |
 | **Monatsspalten-Breite**        | $B_{\text{month}}$   | $B_{\text{month}} = \frac{B_{\text{visible}}}{3}$                                                                                   | $14{,}00\text{ cm}$                     |
-| **Sichtfensterhöhe**            | $H_{\text{visible}}$ | Papierbahnbreite (Zeilenraum)                                                                                                       | $30{,}0\text{ cm}$                      |
-| **Tagesfeld-Höhe**              | $H_{\text{day}}$     | Einspaltig: $\frac{H_{\text{visible}}}{32}$; zweispaltig: $\frac{H_{\text{visible}}}{17}$ *(1 Kopfzeile + 16 Tageszeilen je Liste)* | $0{,}94\text{ cm}$ / $1{,}76\text{ cm}$ |
+| **Sichtfensterhöhe**            | $H_{\text{visible}}$ | A3-Querformat-Sichtfenster: 420 × 297 mm                                                                                             | $29{,}7\text{ cm}$                      |
+| **Kopfzone**                    | —                    | Separate, einstellbare Kopfzone (18–40 mm); mindestens 5 mm über der tatsächlichen Schriftoberkante                                 | $22\text{ mm}$                         |
+| **Tagesfeld-Höhe**              | $H_{\text{day}}$     | Verbleibende Höhe nach der Kopfzone, geteilt durch 31 bzw. 16 Tageszeilen                                                            | ca. $0{,}887\text{ cm}$ / $1{,}719\text{ cm}$ |
 | **Wickel-Puffer**               | $\text{Puffer}$      | Freiraum für Befestigung an den Rundstäben                                                                                          | je $15{,}0\text{ cm}$                   |
 | **Wickelzugabe links / rechts** | —                    | Optionaler Zusatz zum Puffer für aufgewickelt bleibendes Papier; verlängert `leadInMm` / `leadOutMm`                                | je $0\text{ mm}$                        |
 | **Papiergrammatur**             | —                    | Deklarativer Wert (60–250 g/m²); dient dem CAD-Modul als Näherung für die Papierdicke und beeinflusst den Rollendurchmesser         | $80\text{ g/m}^2$                       |
 | **Gesamte Bannerlänge**         | $L_{\text{total}}$   | $L_{\text{total}} = (14 \times B_{\text{month}}) + 2 \times (\text{Puffer} + \text{Wickelzugabe})$                                 | $226{,}00\text{ cm}$                    |
 
 > [!TIP]
-> **Zwei Monatslayouts:** Im klassischen Layout steht jeder Tag in einer Zeile. Alternativ verteilen sich die Tage **1–15 links** und **16–31 rechts**; ein Tagesfeld wird dann bei 30 cm Sichthöhe etwa **1,76 cm hoch**. Beide Layouts verwenden dieselbe Monatsbreite von 14 cm, Sichthöhe von 30 cm und Bannerlänge.
+> **Zwei Monatslayouts:** Im klassischen Layout steht jeder Tag in einer Zeile. Alternativ verteilen sich die Tage **1–15 links** und **16–31 rechts**. Beide verwenden dieselbe Monatsbreite von 14 cm und dasselbe A3-Sichtfenster. **A3 bezeichnet nicht das Rollenformat:** Die vollständige 14-Monats-Rolle misst weiterhin standardmäßig **2260 × 297 mm**. Vollständige Altvorlagen ohne `headerHeightMm` behalten die frühere Aufteilung (Höhe / 32 bzw. / 17); explizit gespeicherte Maße werden nicht überschrieben.
 
 ---
 
@@ -130,27 +131,33 @@ Alle Abmessungen leiten sich dynamisch von der montierten Schreibplatte ab:
   * Eigene TTF-Schriften können lokal geladen werden. Die gewählte Schrift erscheint in der Vorschau und wird in die Plotter-PDF eingebettet.
   * Einstellbare Linienstärken für Gitter und Umrandungen in Millimetern.
   * Farbwähler mit direkt bearbeitbarem Hexwert: deckende Farben verwenden `#RRGGBB`, transparente Farben `#RRGGBBAA`. Ein separater Transparenzregler wird nicht angezeigt; Transparenz bleibt über den achtstelligen Hexwert bearbeitbar und wird in Vorschau und Export berücksichtigt. Tages- und Ereignisfarben beginnen mit 11 % Deckkraft. Die PDF mischt transparente Farben für den Druck mit der Papierfarbe.
-  * Fünf Kalenderdarstellungen: **Mid-Century**, **Bauhaus**, **Gantt**, **Zen** und **Kursbuch** (zusätzlich „Klassisch“). Sie sind im Tab „Erscheinung“ wählbar, werden lokal gespeichert und in Vorschau, PNG, PDF und SVG dargestellt. Die Zeichnung verwendet dieselben 14 Monatsspalten und Tagespositionen wie das klassische Design, auch bei zwei Tageslisten.
-  * Darstellung und Farben sind unabhängig kombinierbar. Die Farbwelten setzen eine bearbeitbare Farbpalette und Schriftfamilie, die auch für alle fünf Spezialdesigns und Exporte gilt. Ohne gewählte Farbwelt behalten Spezialdesigns ihre bisherigen stilabhängigen Schrift-Defaults. Termine erscheinen als Text, Kalenderwochen und Mondphasen gemäß den zugehörigen Schaltern. Schnittmarken und Monatstrennstreifen bleiben optional.
-  * Zen nutzt den vorhandenen Monatskopf als Weißraum statt eines zusätzlichen 30-mm-Abstands. Gantt zeichnet Wochenmarken aufgrund der Leserichtung horizontal und Themen-Spalten vertikal. Kursbuch zählt die Tage jedes Kalenderjahres einschließlich des 366. Tages im Schaltjahr; die Übergangsmonate verwenden ihr eigenes Jahr.
+  * Neun Kalenderdarstellungen: **Klassisch**, **Mid-Century**, **Bauhaus**, **Gantt**, **Zen**, **Kursbuch**, **Wochenagenda**, **Notizatelier** und **Fokus-Checkliste**. Die Wochenagenda klammert Wochenabschnitte ohne zusätzliche Leerzeilen; das Notizatelier reserviert eine durchgehende Monats-Notizspalte; die Fokus-Checkliste bietet leere Abhakfelder und Schreiblinien, keine interaktive Aufgabenverwaltung.
+  * Die drei neuen Modi benötigen eine einspaltige Liste ohne Zusatzspalten; Gantt mit separater Kopfzone verwendet ebenfalls eine Tagesliste. Nicht kombinierbare Auswahlen werden erklärt und deaktiviert, nicht still umgeschaltet. Klassisch unterstützt zusätzlich vier echte Personenspalten, Gantt unter anderem zwei oder vier gleichwertige Planungsspuren mit eigenen Überschriften.
+  * Neue Defaults und alle gelieferten Vorlagen verwenden gemeinsame Millimeter-Zeichenbefehle in Canvas, PNG, PDF und SVG: Datum/Wochentag mindestens 12 pt, Termin-/KW-/Spurtexte mindestens 10 pt, Monatsnamen mindestens 16 pt. Lange Zusatztexte werden anhand eingebetteter TTF-Glyphenmaße gekürzt, nicht kleiner skaliert. Bei überlagerten Terminen zeigt ein Anzahlpräfix wie `[2]` weitere Einträge an. Individuelle Skalierungswerte bleiben innerhalb dieser Druckgrenzen bearbeitbar.
+  * Darstellung und Farben sind unabhängig kombinierbar. Die Farbwelten setzen eine bearbeitbare Farbpalette und Schriftfamilie für alle Darstellungen und Exporte. Nur vollständige Altlayouts ohne separate Kopfzone behalten ohne gewählte Farbwelt ihre stilabhängigen Schrift-Defaults. Termine erscheinen als Text, Kalenderwochen und Mondphasen gemäß den zugehörigen Schaltern und dem verfügbaren Platz. Schnittmarken und Monatstrennstreifen bleiben optional.
+  * Zen nutzt den vorhandenen Monatskopf als Weißraum statt eines zusätzlichen 30-mm-Abstands. Gantt zeichnet die konfigurierten Planungsspuren (`subColumns`) gleich breit; Datum, KW und Termintext stehen links davon. Kursbuch zählt die Tage jedes Kalenderjahres einschließlich des 366. Tages im Schaltjahr; die Übergangsmonate verwenden ihr eigenes Jahr.
 * **Deutsche Feiertage & Schulferien (nach Bundesland):**
   * Automatische Berechnung aller gesetzlichen Feiertage über die Gaußsche Osterformel für alle 16 Bundesländer (**Standard: Nordrhein-Westfalen / NRW**).
   * Berücksichtigt auch die Feiertage der Übergangsmonate (Dezember des Vorjahres und Januar des Folgejahres).
   * Vordefinierte Schulferien werden erst nach Aktivierung erzeugt. Eigene und importierte Termine bleiben beim Neuberechnen erhalten.
   * Individuelle Zeiträume (Urlaube, Geburtstage, Meilensteine) frei hinzufügbar und editierbar.
 * **Vorlagen und Teilen:**
-  * Integrierte Vorlagen stehen getrennt von lokal gespeicherten Vorlagen zur Verfügung. Sie sind schreibgeschützt; nach dem Laden können Änderungen als lokale Vorlage gespeichert werden.
-  * Vorlagen werden unter dem Kalendernamen lokal im Browser (`localStorage`) gespeichert. Ältere Vorlagen werden einmalig auf 30 × 42 cm und deaktivierte Ferien umgestellt; eigene Termine bleiben erhalten. Später gespeicherte Maße bleiben unverändert.
+  * **15 integrierte Vorlagen:** fünf überarbeitete Bestandsvorlagen, fünf neue klassische Varianten, Gantt Duo und Team sowie Wochenagenda, Notizatelier und Fokus-Checkliste. Sie stehen getrennt von lokalen Vorlagen zur Verfügung und können nach dem Laden als eigene Variante gespeichert werden. Papier, Kopf, Leerfelder und Puffer sind weiß, die Schrift ist Lato; Hervorhebungen haben höchstens 12 % Akzentdeckkraft und kontrastreiche Texte.
+  * Vorlagen werden unter dem Kalendernamen lokal im Browser (`localStorage`) gespeichert. Ältere Vorlagen erhalten nur für fehlende Maße 29,7 × 42 cm; vorhandene Maße, Feldnamen und eigene Termine bleiben erhalten. Ferien sind bei der Altvorlagen-Normalisierung deaktiviert.
   * Teilbare Links öffnen die Gestaltungseinstellungen für das aktuelle oder das folgende Jahr. Individuelle und importierte Termine werden nicht übertragen; Feiertage und, falls aktiviert, Ferien werden für das gewählte Jahr und die Region neu berechnet. Eigene Schriftdateien müssen erneut geladen werden.
   * Der optionale QR-Code erscheint in der Druckrollen-Vorschau und im Kalenderexport. Sein Abstand zum letzten Monat beträgt standardmäßig 40 mm; bei zu kleinem rechtem Nachlauf wird ein Hinweis angezeigt.
 
 ### Datenmodell für Darstellung, Farbwelten und Teilen
 
-Die Anwendung hält die Kalenderoptionen in einem zentralen Zustandsobjekt. `designStyle` wählt die Zeichenstruktur (`classic`, `midcentury`, `bauhaus`, `gantt`, `zen` oder `kursbuch`); `themeKey` wählt optional eine Farbwelt. Die Farbwelt setzt zunächst die Palette und Schriftfamilie, die anschließend bearbeitbar sind. Darstellung und Farbwelt sind voneinander unabhängig. Ohne ausgewählte Farbwelt können die Spezialdarstellungen ihre eigenen Schrift-Defaults verwenden.
+**Offline-Betrieb:** Alle bisher per CDN geladenen UI-/Exportressourcen liegen lokal bei (jsPDF 2.5.1, svg2pdf 2.9.0, Blossom 2.5.1, Font Awesome, UI-Schriften samt Lizenzen). Die vorhandenen UI-Utilities stehen als statisches CSS bereit; es gibt keinen Tailwind-Laufzeitcompiler, Buildschritt oder Serverbedarf. Neue UI-Klassen benötigen entsprechende lokale CSS-Regeln. Die Anwendung benötigt zur Benutzung kein `npm install`; `jspdf` bleibt ausschließlich eine Entwicklungsabhängigkeit für Tests und Druckproben.
+
+**Druckabnahme:** `npm run print:proof` erzeugt in `druckprobe/` die Datei `a3-druckprobe.pdf` mit sieben A3-Querformat-Seiten (Bestandslayouts, Gantt Duo/Vier-Spur und alle neuen Modi), dieselben Seiten als SVG und 140 × 80-mm-Ausschnitte. Enthalten sind September–November 2028 mit langem, überlagertem Termintext. Mit **100 % / tatsächliche Größe**, ohne „An Seite anpassen“, drucken. Der 100-%-Browserzoom allein garantiert keinen physischen Bildschirmmaßstab. Automatisierte Tests prüfen Glyphengrenzen, 5-mm-Kopfabstand, Mindestschriftgrößen und echte PDF-Seitenmaße; die Papierprüfung am Drucker bleibt eine zusätzliche manuelle Nutzerabnahme. Die erzeugten Dateien sind nicht Teil des Quellkatalogs und werden von Git ignoriert.
+
+Die Anwendung hält die Kalenderoptionen in einem zentralen Zustandsobjekt. `designStyle` wählt die Zeichenstruktur (`classic`, `midcentury`, `bauhaus`, `gantt`, `zen`, `kursbuch`, `wochenagenda`, `notizatelier` oder `fokus`); `themeKey` wählt optional eine Farbwelt. Die sieben mitgelieferten Farbwelten setzen weißes Papier, weiße Monatsköpfe, die eingebettete Lato und Wochenendakzente mit höchstens 12 % Deckkraft. Palette und Schriftfamilie bleiben anschließend bearbeitbar. Darstellung und Farbwelt sind voneinander unabhängig. Nur Altlayouts ohne separate Kopfzone verwenden weiterhin ihre bisherigen stilabhängigen Schrift-Defaults.
 
 **Integrierte Vorlagen:** JSON-Dateien in `presets/` enthalten jeweils ein Objekt mit Vorlagennamen als Schlüsseln und Zustandsobjekten als Werten, wie im folgenden Beispiel. Nach dem Hinzufügen oder Ändern von Dateien `npm run presets:generate` ausführen und den erzeugten Katalog `js/builtInPresets.js` mit veröffentlichen. Der Katalog funktioniert auch beim direkten Öffnen per `file://`; neue Dateien werden erst durch erneute Generierung aufgenommen. Die Prüfung verlangt `_calendarPresetVersion: 1` und gültige vollständige Kalender-Einstellungen einschließlich Land, Region und beider Monatstrennstreifen. Optionale Ansichtsfelder und Termine werden ebenfalls geprüft; `holidays` darf fehlen, damit Feiertage beim Laden neu berechnet werden. Ungültige Dateien und Einträge werden mit Dateiname, Vorlagenname und betroffenen Feldern gemeldet und übersprungen; gültige Einträge bleiben im Katalog. Bei doppelten Namen gewinnt der erste gültige Eintrag in alphabetischer Dateireihenfolge, der spätere wird gemeldet. Bei Fehlern liefert der Befehl Exit-Code 1, schreibt aber trotzdem den Katalog der gültigen Einträge.
 
-**Lokale Vorlagen** sind davon getrennt: Unter `cronoscroll_v2_presets` liegt in `localStorage` ein JSON-Objekt, dessen Schlüssel die Vorlagennamen und dessen Werte gespeicherte Zustandsobjekte einschließlich der Version `_calendarPresetVersion: 1` sind. Beim Speichern wird der Vorlagenname auch als Kalendername übernommen. Die Einträge sind an den lokalen Browser und dessen Speicher gebunden; es gibt keine Importfunktion in der Oberfläche. Ein extern erstellter JSON-Eintrag muss daher manuell mit den vorhandenen Einträgen in `localStorage` zusammengeführt werden. Ältere Einträge ohne aktuelle Vorlagenversion werden beim Laden einmalig auf 30 × 42 cm und deaktivierte Ferien umgestellt. Dabei werden Ferien-Einträge aus dem gespeicherten Terminbestand entfernt, andere Termine bleiben erhalten. Eine eigene Schriftdatei ist nicht Teil des Zustands und muss nach dem Laden erneut ausgewählt werden.
+**Lokale Vorlagen** sind davon getrennt: Unter `cronoscroll_v2_presets` liegt in `localStorage` ein JSON-Objekt, dessen Schlüssel die Vorlagennamen und dessen Werte gespeicherte Zustandsobjekte einschließlich der Version `_calendarPresetVersion: 1` sind. Beim Speichern wird der Vorlagenname auch als Kalendername übernommen. Die Einträge sind an den lokalen Browser und dessen Speicher gebunden; es gibt keine Importfunktion in der Oberfläche. Ein extern erstellter JSON-Eintrag muss daher manuell mit den vorhandenen Einträgen in `localStorage` zusammengeführt werden. Ältere Einträge ohne aktuelle Vorlagenversion erhalten A3-Ersatzmaße nur für fehlende Werte; Ferien werden deaktiviert und Ferien-Einträge entfernt, andere Termine bleiben erhalten. Fehlendes `headerHeightMm` bleibt über `?? null` beim Altverhalten; die drei neuen Modi verwenden ohne Feld eine 22-mm-Kopfzone. Eine eigene Schriftdatei muss nach dem Laden erneut ausgewählt werden.
 
 Für eine neue lokale Vorlage sollte der Wert ein vollständiges Zustandsobjekt verwenden. Der folgende JSON-Schnappschuss enthält alle aktuell gespeicherten Zustandsfelder und die Standardwerte aus der Anwendung; `holidays: []` bedeutet hier absichtlich, dass keine Termine gespeichert sind:
 
@@ -159,8 +166,9 @@ Für eine neue lokale Vorlage sollte der Wert ein vollständiges Zustandsobjekt 
   "Frühlingsplan 2027": {
     "_calendarPresetVersion": 1,
     "year": 2027,
-    "hVisible": 30,
+    "hVisible": 29.7,
     "bVisible": 42,
+    "headerHeightMm": 22,
     "backpanelOffsetHeightMm": 2,
     "backpanelOffsetWidthMm": 4,
     "pufferLeft": 15,
@@ -268,11 +276,12 @@ Danach die Seite neu laden und die Vorlage im Tab „Vorlagen & Teilen“ laden.
 * **Aufbau und Anzeigen:** `pufferLeftContent` (`blank`, `title`, `year_overview` oder `notes`), `pufferRightContent` (`blank` oder `notes`), `bannerCustomTitle` (Text bis 500 Zeichen), `monthLayout` (`single` oder `double`), `subColumns` (1–4), `guideLinesCount` (0–3), `guideLinesStyle` (`dashed`, `dotted` oder `solid`), `showKW`, `showMoon` und `showCropMarks` (jeweils boolesch).
 * **Typografie und Linien:** `headerStyle` (`uppercase`, `titlecase` oder `numbered`), `headerAlign` (`center` oder `left`), `fontFamily` (`sans`, `serif`, `mono`, `architect` oder `custom`), `fontHeaderScale` und `fontDayScale` (je 0,5–3), `lineGrid` (0,05–2 mm) und `lineBorder` (0,1–5 mm).
 * **Farben:** `paperColor`, `colorHeaderBg`, `colorHeaderText`, `colorGrid`, `colorText`, `colorSaturdayBg`, `colorSaturdayText`, `colorSundayBg`, `colorSundayText`, `colorWeekendBg` und `colorWeekendText`. Farbwerte müssen `#RRGGBB` oder `#RRGGBBAA` sein.
-* **Darstellung und Farbwelt:** `designStyle` (`classic`, `midcentury`, `bauhaus`, `gantt`, `zen` oder `kursbuch`), `themeKey` (gültiger Farbwelt-Schlüssel, `null` oder leerer Text) und `categoryColors` mit den erforderlichen Einträgen `public`, `vacation` und `custom`. Die Farbwelt-Schlüssel sind `wood`, `minimal`, `architect`, `sage`, `modern`, `coastal` und `warm`; auch die Kategorie-Farbwerte müssen `#RRGGBB` oder `#RRGGBBAA` sein.
+* **Darstellung und Farbwelt:** `designStyle` (`classic`, `midcentury`, `bauhaus`, `gantt`, `zen`, `kursbuch`, `wochenagenda`, `notizatelier` oder `fokus`), `themeKey` (gültiger Farbwelt-Schlüssel, `null` oder leerer Text) und `categoryColors` mit den erforderlichen Einträgen `public`, `vacation` und `custom`. Die Farbwelt-Schlüssel sind `wood`, `minimal`, `architect`, `sage`, `modern`, `coastal` und `warm`; auch die Kategorie-Farbwerte müssen `#RRGGBB` oder `#RRGGBBAA` sein.
 * **CAD und QR:** `backpanelOffsetHeightMm` und `backpanelOffsetWidthMm` (je −100 bis 100 mm), `qrEnabled` (boolesch), `qrGapMm` (0–100 mm) und `showVacations` (boolesch).
 * **Kopf- und Kalenderwochenanzeige:** `monthHeaderTextColor`, `monthHeaderTextSize` (0,5–3), `calendarWeekTextColor`, `calendarWeekTextSize` (0,5–3) und `moonOpacity` (0–1).
+* **Angehängte Felder:** `paperGrammage` (60–250, Fallback 80), `windingAllowanceLeftMm` und `windingAllowanceRightMm` (0–200, Fallback 0), `cropMarkStyle` (`none`, `corners`, `lines`, Fallback aus `showCropMarks`), zuletzt `headerHeightMm` (18–40 mm oder `null`, Fallback `?? null`). Bestehende Array-Positionen und Payload-Version bleiben unverändert. Inkompatible neue Layoutkombinationen werden mit Meldung verworfen, ohne den bisherigen Zustand teilweise zu überschreiben.
 
-Dieses Beispiel erzeugt aus dem oben gezeigten Vorlagenobjekt einen aktuellen Jahreslink. `preset` ist dabei der Wert unter dem gewünschten Vorlagennamen, nicht das äußere Objekt mit dem Vorlagennamen als Schlüssel. Die 46 Feldnamen müssen in genau dieser Reihenfolge in `werte` stehen:
+Dieses Beispiel erzeugt aus dem oben gezeigten Vorlagenobjekt einen aktuellen Jahreslink. `preset` ist dabei der Wert unter dem gewünschten Vorlagennamen, nicht das äußere Objekt mit dem Vorlagennamen als Schlüssel. Die 51 Feldnamen müssen in genau dieser Reihenfolge in `werte` stehen:
 
 ```js
 const shareFieldOrder = [
@@ -286,7 +295,9 @@ const shareFieldOrder = [
   'colorWeekendText', 'designStyle', 'themeKey', 'categoryColors',
   'backpanelOffsetHeightMm', 'backpanelOffsetWidthMm', 'qrEnabled', 'qrGapMm',
   'showVacations', 'monthHeaderTextColor', 'monthHeaderTextSize',
-  'calendarWeekTextColor', 'calendarWeekTextSize', 'moonOpacity'
+  'calendarWeekTextColor', 'calendarWeekTextSize', 'moonOpacity',
+  'paperGrammage', 'windingAllowanceLeftMm', 'windingAllowanceRightMm',
+  'cropMarkStyle', 'headerHeightMm'
 ];
 const separators = ['single', 'double'].map(layout => {
   const item = preset.monthSeparators[layout];
@@ -294,7 +305,10 @@ const separators = ['single', 'double'].map(layout => {
 });
 const payload = [
   1,
-  shareFieldOrder.map(name => preset[name]),
+  shareFieldOrder.map(name => preset[name] ?? ({
+    paperGrammage: 80, windingAllowanceLeftMm: 0, windingAllowanceRightMm: 0,
+    cropMarkStyle: preset.showCropMarks ? 'corners' : 'none', headerHeightMm: null
+  })[name]),
   preset.country,
   preset.bundesland,
   separators
@@ -366,20 +380,19 @@ Die eingebetteten PT-Serif-Dateien stammen aus der Google-Fonts-Auslieferung (Ve
 Die Anwendung benötigt keinen Build-Schritt. Für die Testsuite gilt:
 
 ```bash
-# Alle 79 Unit-Tests (Node.js native test runner, keine externen Abhängigkeiten):
+# Gesamte Testsuite (nativer Node.js-Test-Runner):
 node --test tests/*.test.js
 # oder kurz:
 npm test
 
 # Nur für realPdfExport.test.js (benötigt jsPDF aus devDependencies):
-npm install          # einmalig; installiert jspdf@2.5.1 + 20 Hilfspakete
-npm test             # alle 79 Tests einschließlich der 4 echten PDF-Tests
+npm install          # nur bei fehlendem jspdf aus devDependencies
+npm test             # einschließlich der echten PDF-Tests
+npm run print:proof  # A3-PDF und SVG-Druckproben
 ```
 
 > [!NOTE]
-> `realPdfExport.test.js` lädt jsPDF als ES-Modul aus `node_modules/`. Alle übrigen 12 Testdateien laufen ohne `node_modules` direkt per `node --test`. Im Browser-Produktionsbetrieb wird jsPDF weiterhin über CDN eingebunden.
-
-**Testzahl:** 79 Tests in 13 Dateien (Stand Phase 4–5-Refactoring).
+> `realPdfExport.test.js` und die Druckprobenerzeugung laden jsPDF aus `node_modules/`. Die übrigen Unit-Tests benötigen keine installierten Pakete. Im Browser wird die bereits vorhandene jsPDF-Version lokal aus `js/vendor/` eingebunden, nicht über ein CDN.
 
 **Neue Parameter (Phase 4.3):**
 

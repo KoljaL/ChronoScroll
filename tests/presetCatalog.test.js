@@ -45,6 +45,22 @@ test('built-in presets do not scale calendar labels below the classic default', 
   }
 });
 
+test('built-in preset palettes use Lato, white base colors and light highlights', () => {
+  const additional = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'presets', 'a3-vorlagen.json'), 'utf8'));
+  for (const [name, preset] of Object.entries({ ...source, ...additional })) {
+    assert.equal(preset.fontFamily, 'sans', name);
+    assert.equal(preset.paperColor, '#ffffff', name);
+    assert.equal(preset.colorHeaderBg, '#ffffff', name);
+    for (const color of [
+      preset.colorSaturdayBg, preset.colorSundayBg, preset.colorWeekendBg,
+      ...Object.values(preset.categoryColors)
+    ]) {
+      assert.match(color, /^#[0-9a-f]{8}$/);
+      assert.ok(parseInt(color.slice(7), 16) / 255 <= 0.12, `${name}: ${color}`);
+    }
+  }
+});
+
 test('reports invalid files and entries while generating a deterministic usable catalog', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chronoscroll-presets-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -79,7 +95,7 @@ test('generation command exits unsuccessfully but still writes valid entries whe
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chronoscroll-preset-command-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   for (const folder of ['scripts', 'js', 'presets']) fs.mkdirSync(path.join(dir, folder));
-  for (const file of ['scripts/generate-preset-catalog.js', 'js/themePresets.js', 'js/shareConfig.js']) {
+  for (const file of ['scripts/generate-preset-catalog.js', 'js/geometry.js', 'js/themePresets.js', 'js/shareConfig.js']) {
     fs.copyFileSync(path.join(__dirname, '..', file), path.join(dir, file));
   }
   fs.writeFileSync(path.join(dir, 'presets', 'input.json'), JSON.stringify({ Good: example, Bad: { ...example, year: null } }));
@@ -90,4 +106,36 @@ test('generation command exits unsuccessfully but still writes valid entries whe
   const browser = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(dir, 'js', 'builtInPresets.js'), 'utf8'), browser);
   assert.deepEqual(Array.from(browser.window.CronoBuiltInPresets, item => item.name), ['Good']);
+});
+
+test('checked-in catalog exactly matches all 15 valid source presets', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chronoscroll-catalog-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const output = path.join(dir, 'catalog.js');
+  assert.deepEqual(generateCatalog(path.join(__dirname, '..', 'presets'), output), { count: 15, invalid: 0 });
+  assert.equal(fs.readFileSync(output, 'utf8'), fs.readFileSync(path.join(__dirname, '..', 'js', 'builtInPresets.js'), 'utf8'));
+  const browser = { window: {} };
+  vm.runInNewContext(fs.readFileSync(output, 'utf8'), browser);
+  const catalog = browser.window.CronoBuiltInPresets;
+  assert.equal(catalog.filter(p => !Object.hasOwn(source, p.name) && p.state.designStyle === 'classic').length, 5);
+  for (const { state } of catalog) {
+    assert.equal(state.hVisible, 29.7);
+    assert.equal(state.bVisible, 42);
+    assert.ok(state.headerHeightMm >= 18 && state.headerHeightMm <= 24);
+    assert.deepEqual(validatePreset(state), []);
+  }
+});
+
+test('the file entry point loads only existing local scripts and styles', () => {
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const resources = [
+    ...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g),
+    ...html.matchAll(/<link\b[^>]*\bhref="([^"]+\.css)"/g)
+  ].map(match => match[1]);
+  assert.ok(resources.length > 10);
+  for (const resource of resources) {
+    assert.doesNotMatch(resource, /^(https?:)?\/\//);
+    assert.ok(fs.existsSync(path.join(root, resource)), resource);
+  }
 });

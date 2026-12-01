@@ -94,7 +94,7 @@ async function createPdf(fontKey = 'sans', overrides = {}) {
     URLSearchParams
   };
   vm.createContext(context);
-  for (const file of ['embeddedFonts.js', 'fontManager.js', 'geometry.js', 'pdfExport.js']) {
+  for (const file of ['embeddedFonts.js', 'fontManager.js', 'geometry.js', 'themePresets.js', 'designPresets.js', 'pdfExport.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, 'js', file), 'utf8'), context);
   }
 
@@ -233,4 +233,25 @@ test('export aborts instead of clipping an unplaceable custom title', async () =
     createPdf('sans', { bannerCustomTitle: 'SEHR LANGER KALENDERTITEL '.repeat(50) }),
     /Kalendertitel passt nicht/
   );
+});
+
+test('real A3 PDFs retain minimum text sizes after fitting in classic, Gantt and all three new modes', async () => {
+  for (const designStyle of ['classic', 'gantt', 'wochenagenda', 'notizatelier', 'fokus']) {
+    const { pdf } = await createPdf('sans', {
+      hVisible: 29.7, headerHeightMm: 24, designStyle,
+      subColumns: designStyle === 'gantt' ? 4 : 1,
+      pufferLeftContent: 'title', pufferRightContent: 'notes'
+    });
+    const raw = pdf.toString('latin1');
+    const mediaBox = raw.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+    assert.ok(Math.abs(Number(mediaBox[2]) - 297 * 72 / 25.4) < 0.01);
+    const content = decodedStreams(pdf);
+    const sizes = [...content.matchAll(/\/F\d+\s+([\d.]+)\s+Tf/g)].map(match => Number(match[1]));
+    assert.ok(sizes.length > 400, designStyle);
+    assert.ok(sizes.every(size => size >= 10 - 1e-8), `${designStyle}: ${Math.min(...sizes)}`);
+    assert.ok(sizes.some(size => size >= 16), designStyle);
+    assert.ok(sizes.some(size => size >= 12 && size < 16), designStyle);
+    assert.match(raw, /CronoScrollSans/);
+    assert.ok((raw.match(/\/FontFile2\b/g) || []).length >= 3);
+  }
 });

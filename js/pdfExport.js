@@ -135,7 +135,9 @@ window.CronoPDF = (function() {
     doc.setFillColor(...(design ? paperRgb : [248, 250, 252]));
     doc.rect(0, 0, leadInMm, geo.hVisibleMm, 'F');
 
-    if (state.pufferLeftContent === 'title') {
+    if (window.CronoDesigns && window.CronoDesigns.printLayout(state)) {
+      window.CronoDesigns.drawPdf(doc, window.CronoDesigns.bufferCommands(state, geo, 'left'), baseFont, paper);
+    } else if (state.pufferLeftContent === 'title') {
       doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
       doc.setFont(baseFont, 'bold');
       const title = state.bannerCustomTitle || `CRONOSCROLL ${state.year}`;
@@ -317,7 +319,7 @@ window.CronoPDF = (function() {
     if (geo.separatorWidthMm > 0) {
       const separator = state.monthSeparators[geo.monthLayout];
       const color = hexToRgb(separator.colorMode === 'paper' ? paper : separator.color, paper);
-      const topMm = separator.header ? 0 : geo.hDayMm;
+      const topMm = separator.header ? 0 : geo.daysTopMm;
       doc.setFillColor(color[0], color[1], color[2]);
       for (let i = 1; i < 14; i++) {
         doc.rect(leadInMm + i * geo.bMonthMm - geo.separatorWidthMm / 2,
@@ -329,6 +331,9 @@ window.CronoPDF = (function() {
     const leadOutStartMm = geo.lTotalMm - (geo.leadOutMm ?? geo.pufferRightMm);
     doc.setFillColor(...(design ? paperRgb : [248, 250, 252]));
     doc.rect(leadOutStartMm, 0, geo.leadOutMm ?? geo.pufferRightMm, geo.hVisibleMm, 'F');
+    if (window.CronoDesigns && window.CronoDesigns.printLayout(state)) {
+      window.CronoDesigns.drawPdf(doc, window.CronoDesigns.bufferCommands(state, geo, 'right'), baseFont, paper);
+    }
     if (qrData) {
       const { qr, count: moduleCount, size: qrSizeMm, moduleSize: moduleSizeMm, x: qrX, y: qrY } = qrData;
       doc.setFillColor(255, 255, 255);

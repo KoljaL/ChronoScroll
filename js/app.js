@@ -39,8 +39,9 @@
   // Zentraler App State
   const state = {
     year: 2027,
-    hVisible: 30.0, // cm
+    hVisible: 29.7, // cm
     bVisible: 42.0, // cm
+    headerHeightMm: 22,
     backpanelOffsetHeightMm: 2.0,
     backpanelOffsetWidthMm: 4.0,
     pufferLeft: 15.0, // cm
@@ -81,7 +82,7 @@
     lineBorder: 0.6, // mm
 
     paperColor: '#ffffff',
-    colorHeaderBg: '#f1f5f9',
+    colorHeaderBg: '#ffffff',
     colorHeaderText: '#0f172a',
     colorGrid: '#cbd5e1',
     colorText: '#0f172a',
@@ -331,6 +332,9 @@
     { value: 'gantt', title: 'Gantt', description: 'Wochenraster für Projekt- und Zeitplanung' },
     { value: 'zen', title: 'Zen', description: 'Reduzierte Darstellung mit viel Weißraum' },
     { value: 'kursbuch', title: 'Kursbuch', description: 'Fortlaufende Tagesnummern wie im Fahrplan' },
+    { value: 'wochenagenda', title: 'Wochenagenda', description: 'Tagesliste mit Wochenklammer und einmaliger KW je Abschnitt' },
+    { value: 'notizatelier', title: 'Notizatelier', description: 'Tagesliste mit durchgehender Monats-Notizspalte' },
+    { value: 'fokus', title: 'Fokus-Checkliste', description: 'Leere Abhakfelder und Schreibbereich je Tag' },
   ];
 
   function renderDesignOptions() {
@@ -360,6 +364,10 @@
       const selected = button.getAttribute('data-design-style') === state.designStyle;
       button.classList.toggle('active', selected);
       button.setAttribute('aria-pressed', String(selected));
+      const reason = window.CronoGeometry.getLayoutError
+        ? window.CronoGeometry.getLayoutError({ ...state, designStyle: button.getAttribute('data-design-style') }) : '';
+      button.disabled = !!reason;
+      button.title = reason;
     });
   }
 
@@ -501,6 +509,8 @@
 
     setVal('input-year', state.year);
     setVal('input-h-visible', state.hVisible);
+    setVal('input-header-height', state.headerHeightMm ?? '');
+    setVal('select-sub-columns', state.subColumns);
     setVal('input-b-visible', state.bVisible);
     setChecked('checkbox-show-qr', state.qrEnabled);
     setVal('input-qr-gap', state.qrGapMm);
@@ -594,6 +604,15 @@
     setDisabled('input-calendar-week-text-color', !state.showKW);
     setDisabled('input-calendar-week-text-size', !state.showKW);
     setDisabled('input-moon-opacity', !state.showMoon);
+    const dedicated = ['wochenagenda', 'notizatelier', 'fokus'].includes(state.designStyle);
+    setDisabled('select-month-layout', dedicated || (state.designStyle === 'gantt' && state.headerHeightMm != null));
+    setDisabled('select-sub-columns', dedicated || !['classic', 'gantt'].includes(state.designStyle));
+    const note = document.getElementById('layout-compatibility-note');
+    if (note) note.textContent = dedicated
+      ? 'Diese Darstellung verwendet eine Tagesliste mit eigenen Inhaltsbereichen; Zusatzspalten sind nicht kombinierbar.'
+      : state.designStyle === 'gantt' && state.headerHeightMm != null
+        ? 'Gantt verwendet eine einspaltige Tagesliste mit gleichwertigen Planungsspuren.'
+        : 'Neue Wochen-, Notiz- und Checklistenmodi benötigen eine einspaltige Liste ohne Zusatzspalten.';
   }
 
   function updateRegionDropdown() {
@@ -755,8 +774,8 @@
       if (!preset || typeof preset !== 'object' || preset._calendarPresetVersion === 1) return;
       presets[name] = {
         ...preset,
-        hVisible: 30,
-        bVisible: 42,
+        hVisible: preset.hVisible ?? 29.7,
+        bVisible: preset.bVisible ?? 42,
         bannerCustomTitle: preset.bannerCustomTitle || name,
         showVacations: false,
         ...(Array.isArray(preset.holidays)
@@ -810,6 +829,7 @@
       preset,
     );
     Object.assign(state, normalizePhase3Settings(preset));
+    state.headerHeightMm = preset.headerHeightMm ?? null;
     state.categoryColors = { ...defaultCategoryColors(), ...preset.categoryColors };
     if (!Array.isArray(preset.holidays)) loadDefaultHolidays();
     if (!state.showVacations) {
@@ -1015,6 +1035,26 @@
     };
     bindNum('input-h-visible', 'hVisible');
     bindNum('input-b-visible', 'bVisible');
+    const headerHeight = document.getElementById('input-header-height');
+    if (headerHeight) headerHeight.addEventListener('change', (event) => {
+      const value = event.target.value === '' ? null : Number(event.target.value);
+      if (value !== null && (!Number.isFinite(value) || value < 18 || value > 40)) {
+        alert('Die Kopfzone muss zwischen 18 und 40 mm hoch sein; leer lässt die alte Aufteilung bestehen.');
+        syncInputsFromState();
+        return;
+      }
+      const error = window.CronoGeometry.getLayoutError({ ...state, headerHeightMm: value });
+      if (error) { alert(error); syncInputsFromState(); return; }
+      state.headerHeightMm = value;
+      syncInputsFromState();
+      renderPreview();
+    });
+    const subColumns = document.getElementById('select-sub-columns');
+    if (subColumns) subColumns.addEventListener('change', (event) => {
+      state.subColumns = Number(event.target.value);
+      syncInputsFromState();
+      renderPreview();
+    });
     bindNum('input-qr-gap', 'qrGapMm');
     bindNum('input-month-header-text-size', 'monthHeaderTextSize');
     bindNum('input-calendar-week-text-size', 'calendarWeekTextSize');
@@ -1163,21 +1203,24 @@
       renderPreview();
     });
     const designSelect = document.getElementById('select-design-style');
+    const selectDesign = value => {
+      const error = window.CronoGeometry.getLayoutError
+        ? window.CronoGeometry.getLayoutError({ ...state, designStyle: value }) : '';
+      if (error) { alert(error); syncInputsFromState(); return; }
+      state.designStyle = value;
+      if (designSelect) designSelect.value = value;
+      localStorage.setItem('cronoscroll_design_style', value);
+      syncInputsFromState();
+      renderPreview();
+    };
     if (designSelect) {
       designSelect.addEventListener('change', (e) => {
-        state.designStyle = e.target.value;
-        localStorage.setItem('cronoscroll_design_style', state.designStyle);
-        syncChoiceCards();
-        renderPreview();
+        selectDesign(e.target.value);
       });
     }
     document.querySelectorAll('.design-card').forEach((button) => {
       button.addEventListener('click', () => {
-        state.designStyle = button.getAttribute('data-design-style');
-        if (designSelect) designSelect.value = state.designStyle;
-        localStorage.setItem('cronoscroll_design_style', state.designStyle);
-        syncChoiceCards();
-        renderPreview();
+        selectDesign(button.getAttribute('data-design-style'));
       });
     });
     document.getElementById('input-font-file').addEventListener('change', async (e) => {
@@ -1660,12 +1703,13 @@
     const requestedTab = params.get('tab');
     const initialTab = ['geometry', 'layout', 'style', 'holidays', 'presets'].includes(requestedTab) ? requestedTab : null;
     const savedDesign = localStorage.getItem('cronoscroll_design_style');
-    if (['classic', 'midcentury', 'bauhaus', 'gantt', 'zen', 'kursbuch'].includes(savedDesign)) {
+    if (DESIGN_STYLE_OPTIONS.some(option => option.value === savedDesign)) {
       state.designStyle = savedDesign;
     }
     const savedTheme = localStorage.getItem('cronoscroll_theme');
     if (window.CronoThemes.isValidKey(savedTheme)) window.CronoThemes.apply(state, savedTheme);
-    window.CronoShare.restore(window.location.search, state);
+    const restoreError = window.CronoShare.restore(window.location.search, state);
+    if (restoreError) alert(restoreError);
     state.categoryColors = { ...defaultCategoryColors(), ...state.categoryColors };
     localStorage.setItem('cronoscroll_design_style', state.designStyle);
     localStorage.setItem('cronoscroll_theme', state.themeKey || '');

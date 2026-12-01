@@ -121,6 +121,24 @@ test('a thin separator preserves its exact millimetre width', () => {
     bVisible: 42, monthLayout: 'single',
     monthSeparators: { single: { enabled: true, widthMm: 0.1 } }
   });
+
+  test('A3 head zone is independent of daily rows and keeps the roll length unchanged', () => {
+    assert.equal(calculate({}).hVisibleMm, 297);
+    for (const monthLayout of ['single', 'double']) {
+      const geo = calculate({ monthLayout, headerHeightMm: 22 });
+      assert.equal(geo.bVisibleMm, 420);
+      assert.equal(geo.daysTopMm, 22);
+      assert.ok(Math.abs(geo.getDayTopMm(31) + geo.hDayMm - 297) < 1e-9);
+      assert.equal(geo.lTotalMm, 2260);
+    }
+    assert.throws(() => calculate({ headerHeightMm: 17 }), /Kopfzone/);
+    assert.throws(() => calculate({ headerHeightMm: 41 }), /Kopfzone/);
+    assert.throws(() => calculate({ designStyle: 'notizatelier', monthLayout: 'double' }), /einspaltige/);
+    assert.throws(() => calculate({ designStyle: 'fokus', subColumns: 2 }), /Zusatzspalte/);
+    const legacy = calculate({ hVisible: 30 });
+    assert.equal(legacy.hDayMm, 300 / 32);
+    assert.equal(legacy.daysTopMm, legacy.hDayMm);
+  });
   assert.equal(geo.separatorWidthMm, 0.1);
   assert.ok(Math.abs(geo.getMonthMetrics(1).contentWidthMm - 139.9) < 1e-9);
 });

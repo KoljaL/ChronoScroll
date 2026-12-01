@@ -108,6 +108,22 @@ test('date hit-testing rejects invalid date slots without day numbers', () => {
   assert.equal(invalidDateSlot, null);
 });
 
+test('A3 hit-testing respects the head zone, last row and the separate monthly note column', () => {
+  const state = {
+    year: 2027, bVisible: 42, hVisible: 29.7, headerHeightMm: 22,
+    designStyle: 'notizatelier', monthLayout: 'single', subColumns: 1,
+    viewMode: 'plate', currentMonthIndex: 0, zoom: 1
+  };
+  const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const geo = geometryContext.window.CronoGeometry.calculate(state);
+  const hit = (x, y) => context.window.CronoCanvas.getDateAtCanvasPoint(x * 2, y * 2, canvas, state);
+  assert.equal(hit(10, 21), null);
+  assert.equal(hit(10, 22 + geo.hDayMm / 2).dayNum, 1);
+  assert.equal(hit(10, geo.getDayTopMm(31) + geo.hDayMm / 2).dayNum, 31);
+  assert.equal(hit(110, 50), null);
+  assert.equal(hit(10, 298), null);
+});
+
 test('canvas preview draws day 16 in the second half of its month', () => {
   const textCommands = [];
   const drawContext = {

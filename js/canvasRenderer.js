@@ -319,7 +319,7 @@ window.CronoCanvas = (function() {
     if (!geo.separatorWidth) return;
     const separator = state.monthSeparators[geo.monthLayout];
     const widthPx = geo.separatorWidth * 20 * state.zoom;
-    const topPx = separator.header ? 0 : dayHeightPx;
+    const topPx = separator.header ? 0 : geo.daysTopMm * 2 * state.zoom;
     const color = separator.colorMode === 'paper' ? state.paperColor : separator.color;
     for (let i = 0; i <= count; i++) {
       const boundary = firstMonth + i;
@@ -396,7 +396,8 @@ window.CronoCanvas = (function() {
       // Außenrahmen
       if (state.designStyle !== 'zen') {
         ctx.strokeStyle = design ? state.colorText : state.colorBorder || '#0f172a';
-        ctx.lineWidth = Math.max(2, state.lineBorder * state.zoom * 2);
+        ctx.lineWidth = window.CronoDesigns && window.CronoDesigns.printLayout(state)
+          ? state.lineBorder * state.zoom * 2 : Math.max(2, state.lineBorder * state.zoom * 2);
         ctx.strokeRect(0, 0, targetWidthPx, targetHeightPx);
       }
 
@@ -453,7 +454,9 @@ window.CronoCanvas = (function() {
       ctx.fillStyle = design ? state.paperColor || '#ffffff' : '#f8fafc';
       ctx.fillRect(0, 0, leadInPx, targetHeightPx);
 
-      if (state.pufferLeftContent === 'year_overview') {
+      if (window.CronoDesigns && window.CronoDesigns.printLayout(state)) {
+        window.CronoDesigns.drawCanvas(ctx, window.CronoDesigns.bufferCommands(state, geo, 'left'), 2 * state.zoom, baseFont);
+      } else if (state.pufferLeftContent === 'year_overview') {
         drawMiniYearOverview(ctx, state.year, 0, 0, leadInPx, targetHeightPx, bufferState);
       } else if (state.pufferLeftContent === 'notes') {
         drawBufferNotes(ctx, 'Notizen & Termine', 0, 0, leadInPx, targetHeightPx, bufferState);
@@ -484,7 +487,9 @@ window.CronoCanvas = (function() {
       ctx.fillStyle = design ? state.paperColor || '#ffffff' : '#f8fafc';
       ctx.fillRect(leadOutStartPx, 0, leadOutPx, targetHeightPx);
 
-      if (state.pufferRightContent === 'notes') {
+      if (window.CronoDesigns && window.CronoDesigns.printLayout(state)) {
+        window.CronoDesigns.drawCanvas(ctx, window.CronoDesigns.bufferCommands(state, geo, 'right'), 2 * state.zoom, baseFont);
+      } else if (state.pufferRightContent === 'notes') {
         drawBufferNotes(ctx, 'Jahres-Rückblick', leadOutStartPx, 0, leadOutPx, targetHeightPx, bufferState);
       } else {
         ctx.fillStyle = design ? state.colorText : '#94a3b8';
@@ -507,7 +512,8 @@ window.CronoCanvas = (function() {
       // Außenrahmen
       if (state.designStyle !== 'zen') {
         ctx.strokeStyle = design ? state.colorText : state.colorBorder || '#0f172a';
-        ctx.lineWidth = Math.max(2, state.lineBorder * state.zoom * 2);
+        ctx.lineWidth = window.CronoDesigns && window.CronoDesigns.printLayout(state)
+          ? state.lineBorder * state.zoom * 2 : Math.max(2, state.lineBorder * state.zoom * 2);
         ctx.strokeRect(0, 0, targetWidthPx, targetHeightPx);
       }
 
@@ -711,9 +717,10 @@ window.CronoCanvas = (function() {
       const xInContent = xInMonth - metrics.leftInset * pxPerCm;
       const contentWidthPx = metrics.contentWidth * pxPerCm;
       if (xInContent < 0 || xInContent >= contentWidthPx) return null;
+      if (state.designStyle === 'notizatelier' && xInContent >= metrics.listWidthMm * 2 * state.zoom) return null;
       const dayColumnWidthPx = metrics.dayColumnWidth * pxPerCm;
       const dayColumn = Math.floor(xInContent / dayColumnWidthPx);
-      const row = Math.floor(yCss / dayHeightPx) - 1;
+      const row = Math.floor((yCss - geo.daysTopMm * 2 * state.zoom) / dayHeightPx);
       if (dayColumn >= 0 && dayColumn < geo.dayColumns && row >= 0 && row < geo.daysPerColumn) {
         if (geo.dayColumns === 2 && dayColumn === 0 && row >= 15) return null;
         const dayNum = dayColumn === 0 ? row + 1 : row + 16;

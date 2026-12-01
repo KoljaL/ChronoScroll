@@ -8,29 +8,24 @@
 
   <script src="js/uiTheme.js"></script>
 
-  <!-- Tailwind CSS & Icons -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
+  <link rel="stylesheet" href="css/vendor/fontawesome/css/all.min.css" />
 
   <!-- jsPDF Vektor-Engine -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.9.0/dist/svg2pdf.umd.min.js"></script>
+  <script src="js/vendor/jspdf.umd.min.js"></script>
+  <script src="js/vendor/svg2pdf.umd.min.js"></script>
 
   <!-- Blossom Color Picker -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@dayflow/blossom-color-picker@2.5.1/dist/styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@dayflow/blossom-color-picker@2.5.1/dist/index.js"></script>
+  <link rel="stylesheet" href="css/vendor/blossom-color-picker.css" />
+  <script src="js/vendor/blossom-color-picker.js"></script>
 
   <!-- QR-Code Generator -->
   <script type="text/javascript" src="js/qrcode.js"></script>
 
   <!-- Eigenes Stylesheet -->
   <link rel="stylesheet" href="css/app.css" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-    rel="stylesheet" />
+  <link rel="stylesheet" href="css/ui-fonts.css" />
   <link rel="stylesheet" href="css/cad-styles.css" />
+  <link rel="stylesheet" href="css/utilities.css" />
   <link rel="icon" href="img/icons/favicon.ico" sizes="any" />
   <link rel="icon" type="image/svg+xml" href="img/icons/favicon.svg" />
   <link rel="icon" type="image/png" sizes="96x96" href="img/icons/favicon-96x96.png" />
@@ -228,7 +223,7 @@
                 <div>
                   <label for="input-h-visible" class="cs-label">Sichtfenster Höhe</label>
                   <div class="cs-input-group">
-                    <input type="number" id="input-h-visible" value="30.0" step="0.1" min="10" max="150"
+                    <input type="number" id="input-h-visible" value="29.7" step="0.1" min="10" max="150"
                       aria-describedby="unit-h-visible" class="cs-input font-mono cs-input-with-unit" />
                     <span id="unit-h-visible" class="cs-unit">cm</span>
                   </div>
@@ -381,6 +376,22 @@
                   <option value="single">1 Spalte (1–31)</option>
                   <option value="double">2 Spalten (1–15 | 16–31)</option>
                 </select>
+              </div>
+
+              <div>
+                <label for="select-sub-columns" class="cs-label">Zusatzspalten / Planungsspuren</label>
+                <select id="select-sub-columns" class="cs-select">
+                  <option value="1">1 (keine Zusatzteilung)</option>
+                  <option value="2">2 Spuren</option>
+                  <option value="3">3 Spuren</option>
+                  <option value="4">4 Spuren / Personen</option>
+                </select>
+                <p id="layout-compatibility-note" role="status" class="text-[11px] text-slate-400 mt-1"></p>
+              </div>
+              <div>
+                <label for="input-header-height" class="cs-label">Kopfzone (mm)</label>
+                <input type="number" id="input-header-height" value="22" min="18" max="40" step="1"
+                  placeholder="Leer: bisherige Aufteilung" class="cs-input font-mono" />
               </div>
 
               <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800">
@@ -958,7 +969,7 @@
       </div>
       <div class="status-brand">
         <span class="build-label">Build: </span>
-        <span id="build-date"><!-- BUILD_DATE -->26.11.2026 23:56<!-- /BUILD_DATE --></span>
+        <span id="build-date"><!-- BUILD_DATE -->01.12.2026 15:18<!-- /BUILD_DATE --></span>
         <a class="status-logo-link" href="https://github.com/KoljaL/ChronoScroll" target="_blank"
           rel="noopener noreferrer" aria-label="ChronoScroll auf GitHub (öffnet einen neuen Tab)">
           <span class="sr-only">Code: </span>

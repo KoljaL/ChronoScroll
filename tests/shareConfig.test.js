@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 const context = { window: {}, TextEncoder, TextDecoder, URLSearchParams, btoa, atob };
 vm.createContext(context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/geometry.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/themePresets.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/shareConfig.js'), 'utf8'), context);
 const share = context.window.CronoShare;
@@ -122,4 +123,36 @@ test('invalid current settings and out-of-range next year are reported', () => {
   target.year = 2027;
   target.hVisible = 0;
   assert.throws(() => share.createNextYearUrl(target), /hVisible/);
+});
+
+test('new modes and appended head zone round trip without migrating old full configurations', () => {
+  for (const designStyle of ['wochenagenda', 'notizatelier', 'fokus']) {
+    const original = { ...state(), designStyle, monthLayout: 'single', subColumns: 1, headerHeightMm: 24 };
+    const url = new URL(share.createNextYearUrl(original));
+    const restored = state();
+    share.restore(url.search, restored);
+    assert.equal(restored.designStyle, designStyle);
+    assert.equal(restored.headerHeightMm, 24);
+    assert.equal(restored.hVisible, 32);
+    assert.equal(restored.year, 2028);
+    assert.throws(() => share.createCurrentUrl({ ...original, monthLayout: 'double' }), /einspaltige/);
+    assert.throws(() => share.createCurrentUrl({ ...original, subColumns: 4 }), /Zusatzspalte/);
+  }
+  const url = new URL(share.createCurrentUrl(state()));
+  const data = JSON.parse(Buffer.from(url.searchParams.get('config'), 'base64url'));
+  assert.equal(share.calendarSettingNames.at(-4), 'headerHeightMm');
+  data[1].pop();
+  const restored = { ...state(), headerHeightMm: 22 };
+  share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
+  assert.equal(restored.headerHeightMm, null);
+  assert.equal(restored.hVisible, 32);
+  assert.equal(restored.bVisible, 42);
+  const invalid = JSON.parse(Buffer.from(new URL(share.createCurrentUrl({
+    ...state(), designStyle: 'fokus', monthLayout: 'single', subColumns: 1, headerHeightMm: 22
+  })).searchParams.get('config'), 'base64url'));
+  invalid[1][9] = 4;
+  const before = structuredClone(restored);
+  const error = share.restore(`?config=${Buffer.from(JSON.stringify(invalid)).toString('base64url')}`, restored);
+  assert.match(error, /nicht geladen.*Zusatzspalte/);
+  assert.deepEqual(JSON.parse(JSON.stringify(restored)), before);
 });

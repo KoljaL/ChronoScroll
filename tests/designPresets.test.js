@@ -4,9 +4,9 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const context = { window: {} };
+const context = { window: {}, atob };
 vm.createContext(context);
-for (const file of ['geometry.js', 'holidays.js', 'themePresets.js', 'designPresets.js']) {
+for (const file of ['geometry.js', 'holidays.js', 'themePresets.js', 'embeddedFonts.js', 'fontManager.js', 'designPresets.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', file), 'utf8'), context);
 }
 const { CronoGeometry: geometry, CronoHolidays: holidays, CronoDesigns: designs } = context.window;
@@ -151,15 +151,104 @@ test('design signatures include exact hairlines, inverse weekends, lanes and zen
   const bauhaus = commands('bauhaus');
   assert.ok(bauhaus.some(c => c.type === 'rect' && c.fill && c.y > 0));
   assert.ok(bauhaus.some(c => c.type === 'text' && c.textColor === '#000000' && c.value === '05'));
-  const gantt = commands('gantt');
-  assert.ok(gantt.some(c => c.type === 'text' && c.value === 'MATERIAL'));
-  assert.ok(gantt.some(c => c.type === 'line' && c.x1 === c.x2));
-  assert.ok(gantt.some(c => c.type === 'rect' && !c.fill));
   const zen = commands('zen');
   assert.ok(zen.some(c => c.type === 'line' && c.dash));
   assert.ok(zen.filter(c => c.type === 'line').every(c => c.y1 === c.y2));
   assert.ok(zen.some(c => c.type === 'circle' && c.fill));
   assert.ok(!zen.some(c => c.type === 'rect'));
+});
+
+test('Gantt gives each configured lane a heading and marker without placing date, week or events in the lanes', () => {
+  const month = {
+    ...months[2],
+    days: [{ dayNum: 1, dayName: 'Mo', isValid: true, isoWeek: 9, holiday: { title: 'Bundesweiter Feiertag' } }]
+  };
+  for (const monthLayout of ['single', 'double']) {
+    for (const subColumns of [2, 4]) {
+      const current = { ...state, designStyle: 'gantt', monthLayout, subColumns, lineGrid: 0.18 };
+      const geo = geometry.calculate(current);
+      const commands = designs.monthCommands(current, geo, month, 2, 0);
+      const dividers = commands.filter(c => c.type === 'line' && c.x1 === c.x2 && c.y2 === geo.hVisibleMm);
+      const headings = commands.filter(c => c.type === 'text' && c.y < geo.hDayMm).slice(1);
+      assert.equal(dividers.length, geo.dayColumns * (subColumns + 1));
+      assert.equal(headings.length, geo.dayColumns * subColumns);
+      for (let col = 0; col < geo.dayColumns; col++) {
+        const boundaries = dividers.slice(col * (subColumns + 1), (col + 1) * (subColumns + 1));
+        const width = boundaries[1].x1 - boundaries[0].x1;
+        boundaries.slice(1).forEach(({ x1, width: lineWidth }, i) => {
+          assert.ok(Math.abs(x1 - boundaries[i].x1 - width) < 1e-8);
+          assert.equal(lineWidth, current.lineGrid);
+          assert.ok(Math.abs(headings[col * subColumns + i].x - (x1 - width / 2)) < 1e-8);
+        });
+      }
+      assert.equal(commands.filter(c => c.type === 'rect' && !c.fill).length, subColumns);
+      const rowText = commands.filter(c => c.type === 'text' && c.y > geo.hDayMm);
+      assert.deepEqual(Array.from(rowText, c => c.value), ['01 Mo', 'KW 9', 'Bundesweiter Feiertag']);
+      let end = 0;
+      for (const c of rowText) {
+        const start = c.align === 'right' ? c.x - c.maxWidth : c.x;
+        assert.ok(start >= end);
+        end = start + c.maxWidth;
+      }
+      assert.ok(end < dividers[0].x1);
+    }
+  }
+});
+
+test('Gantt shortens long event labels without compressing the text in Canvas or PDF', () => {
+  const current = { ...state, designStyle: 'gantt', subColumns: 4 };
+  const month = {
+    ...months[2],
+    days: [{ dayNum: 1, dayName: 'Mo', isValid: true, isoWeek: 9, holiday: { title: 'Bundesweiter Feiertag' } }]
+  };
+  const label = designs.monthCommands(current, geometry.calculate(current), month, 2, 0).at(-1);
+  const actual = {};
+  designs.drawCanvas({
+    save() {}, restore() {}, setLineDash() {},
+    measureText(text) { return { width: text.length * 4 }; },
+    fillText(text, x, y, maxWidth) { actual.canvas = { text, maxWidth }; }
+  }, [label], 2, 'sans');
+  designs.drawPdf({
+    setDrawColor() {}, setTextColor() {}, setLineWidth() {}, setLineDashPattern() {}, setFont() {},
+    setFontSize(size) { this.size = size; },
+    getTextWidth: text => text.length * 2,
+    text(text) { actual.pdf = { text, size: this.size }; }
+  }, [label], 'sans');
+  assert.equal(actual.canvas.text, 'Bundes…');
+  assert.equal(actual.canvas.maxWidth, undefined);
+  assert.equal(actual.pdf.text, actual.canvas.text);
+  assert.equal(actual.pdf.size, label.size * 72 / 25.4);
+});
+
+test('all seven shipped palettes keep highlights light and text legible after compositing', () => {
+  const { keys, themes } = context.window.CronoThemes;
+  assert.deepEqual(Array.from(keys), ['wood', 'minimal', 'architect', 'sage', 'modern', 'coastal', 'warm']);
+  const luminance = hex => {
+    const linear = hex.slice(1).match(/../g).map(pair => {
+      const s = parseInt(pair, 16) / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  };
+  for (const key of keys) {
+    const theme = themes[key];
+    assert.equal(theme.paperColor, '#ffffff', key);
+    assert.equal(theme.colorHeaderBg, '#ffffff', key);
+    assert.equal(theme.fontFamily, 'sans', key);
+    for (const role of ['Saturday', 'Sunday', 'Weekend']) {
+      const tint = theme[`color${role}Bg`];
+      assert.match(tint, /^#[0-9a-f]{8}$/);
+      assert.ok(parseInt(tint.slice(7), 16) / 255 <= 0.12, `${key}/${role}`);
+    }
+    for (const [bg, foreground] of [
+      [theme.paperColor, theme.colorText],
+      [theme.colorHeaderBg, theme.colorHeaderText],
+      ...['Saturday', 'Sunday', 'Weekend'].map(role => [theme[`color${role}Bg`], theme[`color${role}Text`]])
+    ]) {
+      const values = [luminance(geometry.flattenColor(bg, theme.paperColor)), luminance(foreground)];
+      assert.ok((Math.max(...values) + 0.05) / (Math.min(...values) + 0.05) >= 4.5, key);
+    }
+  }
 });
 
 test('every theme supplies palette and font roles to all five special designs', () => {
@@ -189,6 +278,7 @@ test('every theme supplies palette and font roles to all five special designs', 
       designs.drawCanvas({
         save() {}, restore() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fill() {},
         fillRect() {}, strokeRect() {}, arc() {},
+        measureText: text => ({ width: text.length }),
         fillText() { canvasFonts.push(this.font); }
       }, commands, 1, theme.fontFamily);
       assert.ok(canvasFonts.length > 0);
@@ -278,11 +368,12 @@ test('shared commands reach canvas, PDF and escaped SVG with the same coordinate
 
 test('PNG designs omit the colored viewport overlay', () => {
   let options;
+  let pngState;
   const pngContext = {
     window: {
       CronoGeometry: geometry,
       CronoDesigns: designs,
-      CronoCanvas: { render(canvas, container, renderState, renderOptions) { options = renderOptions; } }
+      CronoCanvas: { render(canvas, container, renderState, renderOptions) { options = renderOptions; pngState = renderState; } }
     },
     document: {
       createElement(tag) {
@@ -294,4 +385,94 @@ test('PNG designs omit the colored viewport overlay', () => {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/svgExport.js'), 'utf8'), pngContext);
   pngContext.window.CronoVector.exportHighResPNG({ ...state, designStyle: 'zen' });
   assert.equal(options.showViewportOverlay, false);
+  assert.equal(pngState.zoom, 300 / 25.4 / 2);
+  assert.equal(options.pixelRatio, 1);
+  assert.equal(Math.round(2260 * 2 * pngState.zoom), Math.round(2260 * 300 / 25.4));
+});
+
+test('all 15 A3 presets fit real glyph bounds at the required print sizes across transition and leap months', () => {
+  const catalog = ['genini1.json', 'a3-vorlagen.json'].flatMap(file =>
+    Object.values(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'presets', file), 'utf8'))));
+  assert.equal(catalog.length, 15);
+  const seenDays = new Set();
+  for (const preset of catalog) {
+    for (const year of [2027, 2028]) {
+      const current = { ...preset, year };
+      const geo = geometry.calculate(current);
+      const events = [
+        { title: 'Sehr langer deutscher Feiertag mit weiteren Terminen & Gästen', start: `${year}-09-01`, end: `${year}-09-30`, type: 'public', color: preset.categoryColors.public },
+        { title: 'Überlagerter privater Termin', start: `${year}-09-01`, end: `${year}-09-30`, type: 'custom', color: preset.categoryColors.custom }
+      ];
+      const data = holidays.get14MonthsData(year, events, current);
+      for (let index = 0; index < data.length; index++) {
+        const month = data[index];
+        seenDays.add(month.days.filter(day => day.isValid).length);
+        const commands = designs.monthCommands(current, geo, month, index, 0);
+        const text = commands.filter(c => c.type === 'text');
+        if (month.monthNumber === '09') {
+          assert.ok(text.some(c => c.role === 'event' && c.value.startsWith('[2] ')), preset.bannerCustomTitle);
+        }
+        const header = text.find(c => c.role === 'month');
+        assert.ok(header.y - header.bounds.ascent >= 5 - 1e-9, `${preset.bannerCustomTitle}: top`);
+        assert.equal(text.filter(c => c.role === 'day').length, month.days.filter(day => day.isValid).length);
+        for (const c of text) {
+          const minPt = c.role === 'month' ? 16 : c.role === 'day' ? 12 : 10;
+          assert.ok(c.size * 72 / 25.4 >= minPt - 1e-9, `${c.role}: ${c.value}`);
+          assert.ok(c.bounds.width <= c.maxWidth + 1e-9);
+          const left = c.x - (c.align === 'center' ? c.bounds.width / 2 : c.align === 'right' ? c.bounds.width : 0);
+          assert.ok(left >= -1e-9 && left + c.bounds.width <= geo.bMonthMm + 1e-9, c.value);
+          assert.ok(c.y - c.bounds.ascent >= -1e-9 && c.y + c.bounds.descent <= 297 + 1e-9, c.value);
+          if (c.role === 'day') assert.match(c.value, /^\d\d (Mo|Di|Mi|Do|Fr|Sa|So)$/, 'never shorten dates');
+        }
+        for (const c of commands.filter(c => c.type === 'line')) {
+          assert.ok(Math.min(c.y1, c.y2) >= 0 && Math.max(c.y1, c.y2) <= 297 + 1e-9);
+        }
+      }
+      for (const side of ['left', 'right']) {
+        for (const c of designs.bufferCommands(current, geo, side).filter(c => c.type === 'text')) {
+          const minPt = c.role === 'overview-day' ? 12 : c.role === 'overview-month' || c.role === 'buffer-title' ? 16 : 10;
+          assert.ok(c.size * 72 / 25.4 >= minPt - 1e-9);
+          assert.ok(c.bounds.width <= c.maxWidth + 1e-9);
+          assert.ok(c.y + c.bounds.descent <= 297, c.value);
+          if (c.role === 'overview-day') assert.match(c.value, /^\d{1,2}$/);
+        }
+      }
+    }
+  }
+  assert.deepEqual([...seenDays].sort(), [28, 29, 30, 31]);
+});
+
+test('A3 modes provide distinct week brackets, a separate note area, checkboxes and two or four usable lanes', () => {
+  const base = { ...state, hVisible: 29.7, headerHeightMm: 24, fontFamily: 'sans', lineGrid: 0.17 };
+  const month = holidays.get14MonthsData(2027, [], base)[1];
+  const commands = designStyle => {
+    const current = { ...base, designStyle };
+    return designs.monthCommands(current, geometry.calculate(current), month, 1, 0);
+  };
+  const agenda = commands('wochenagenda');
+  const weekLabels = agenda.filter(c => c.role === 'week');
+  assert.deepEqual(Array.from(weekLabels, c => c.value), ['KW 53', 'KW 1', 'KW 2', 'KW 3', 'KW 4']);
+  assert.equal(agenda.filter(c => c.role === 'week-bracket').length, 5);
+  const agendaGeo = geometry.calculate({ ...base, designStyle: 'wochenagenda' });
+  assert.deepEqual(Array.from(agenda.filter(c => c.role === 'week-boundary'), c => c.y1),
+    [4, 11, 18, 25].map(day => agendaGeo.getDayTopMm(day)));
+  const notes = commands('notizatelier');
+  const boundary = notes.find(c => c.role === 'notes-boundary');
+  assert.ok(notes.some(c => c.role === 'notes-line'));
+  assert.ok(notes.filter(c => c.role === 'day' || c.role === 'event').every(c => c.x + c.bounds.width < boundary.x1));
+  const focus = commands('fokus');
+  assert.equal(focus.filter(c => c.role === 'checkbox').length, 31);
+  assert.equal(focus.filter(c => c.role === 'writing').length, 31);
+  for (const subColumns of [2, 4]) {
+    const current = { ...base, designStyle: 'gantt', subColumns };
+    const geo = geometry.calculate(current);
+    const result = designs.monthCommands(current, geo, month, 1, 0);
+    const lanes = result.filter(c => c.role === 'lane-boundary');
+    assert.equal(lanes.length, subColumns + 1);
+    assert.equal(result.filter(c => c.role === 'lane').length, subColumns);
+    const width = lanes[1].x1 - lanes[0].x1;
+    for (let n = 1; n < lanes.length; n++) assert.ok(Math.abs(lanes[n].x1 - lanes[n - 1].x1 - width) < 1e-9);
+    assert.ok(result.filter(c => c.role === 'day' || c.role === 'week' || c.role === 'event')
+      .every(c => c.x + c.bounds.width < lanes[0].x1));
+  }
 });

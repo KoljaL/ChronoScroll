@@ -175,12 +175,17 @@ test('header controls, separator settings and next-year links update correctly',
   };
   context.URL = URL;
   vm.createContext(context);
+  const mockCalculate = context.window.CronoGeometry.calculate;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/geometry.js'), 'utf8'), context);
+  context.window.CronoGeometry.calculate = mockCalculate;
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/themePresets.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/shareConfig.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/builtInPresets.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8'), context);
   context.window.location.search = '?mode=calendar&tab=style';
   start();
+  assert.equal(latestState.hVisible, 29.7);
+  assert.equal(latestState.headerHeightMm, 22);
   assert.equal(appModeButtons.find(button => button.getAttribute('data-app-mode') === 'calendar').getAttribute('aria-pressed'), 'true');
   assert.equal(tabs.find(button => button.getAttribute('data-tab') === 'tab-style').getAttribute('aria-selected'), 'true');
   get('btn-zoom-in').dispatch('click');
@@ -263,7 +268,7 @@ test('header controls, separator settings and next-year links update correctly',
   assert.equal(context.window.CronoScrollCADBridge.getSnapshot().dimensions.windowHeight, 320);
   assert.equal(context.window.CronoScrollCADBridge.getSnapshot().dimensions.paperLength, 2260);
   assert.equal(latestState.themeKey, 'sage');
-  assert.equal(latestState.paperColor, '#fcfdfa');
+  assert.equal(latestState.paperColor, '#ffffff');
   assert.equal(latestState.holidays.find(event => event.type === 'public').color, '#d977061c');
   assert.equal(latestState.holidays.find(event => event.type === 'vacation'), undefined);
   const change = (id, value, type = 'change') => {
@@ -286,6 +291,14 @@ test('header controls, separator settings and next-year links update correctly',
   change('select-month-layout', 'single');
   assert.equal(get('input-month-separator-width').value, 5);
   assert.equal(get('color-month-separator').value, '#123456');
+  change('input-header-height', '24');
+  assert.equal(latestState.headerHeightMm, 24);
+  change('select-design-style', 'wochenagenda');
+  assert.equal(latestState.designStyle, 'wochenagenda');
+  assert.equal(get('select-month-layout').disabled, true);
+  assert.equal(get('select-sub-columns').disabled, true);
+  change('select-design-style', 'classic');
+  assert.equal(get('select-sub-columns').disabled, false);
   change('select-design-style', 'zen');
   assert.equal(storage.cronoscroll_design_style, 'zen');
   const zenCard = get('design-options').children.find(button => button.getAttribute('data-design-style') === 'zen');
@@ -295,7 +308,7 @@ test('header controls, separator settings and next-year links update correctly',
   get('theme-options').children.find(button => button.getAttribute('data-theme') === 'wood').dispatch('click');
   assert.equal(latestState.designStyle, 'zen');
   assert.equal(latestState.themeKey, 'wood');
-  assert.equal(latestState.paperColor, '#fdfbf7');
+  assert.equal(latestState.paperColor, '#ffffff');
   assert.equal(storage.cronoscroll_theme, 'wood');
   change('select-theme', 'modern');
   assert.equal(latestState.themeKey, 'modern');
@@ -345,8 +358,9 @@ test('header controls, separator settings and next-year links update correctly',
   get('btn-mode-banner').dispatch('click');
   load('old');
   assert.equal(latestState.viewMode, 'banner');
-  assert.equal(latestState.hVisible, 30);
-  assert.equal(latestState.bVisible, 42);
+  assert.equal(latestState.hVisible, 32);
+  assert.equal(latestState.bVisible, 50);
+  assert.equal(latestState.headerHeightMm, null);
   assert.equal(latestState.bannerCustomTitle, 'old');
   assert.equal(latestState.showVacations, false);
   assert.equal(latestState.qrEnabled, true);
@@ -363,6 +377,7 @@ test('header controls, separator settings and next-year links update correctly',
   assert.equal(latestState.monthSeparators.single.enabled, false);
   assert.equal(latestState.monthSeparators.double.enabled, false);
   load('new');
+  assert.equal(latestState.headerHeightMm, 24);
   assert.equal(latestState.hVisible, 35);
   assert.equal(latestState.bVisible, 50);
   assert.equal(latestState.qrEnabled, false);

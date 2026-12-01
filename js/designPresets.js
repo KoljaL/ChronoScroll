@@ -5,8 +5,10 @@ window.CronoDesigns = (function() {
   'use strict';
 
   const styles = ['midcentury', 'bauhaus', 'gantt', 'zen', 'kursbuch'];
-  const active = state => styles.includes(state.designStyle);
-  const fontKey = state => state.themeKey &&
+  const modes = ['wochenagenda', 'notizatelier', 'fokus'];
+  const printLayout = state => state.headerHeightMm != null || modes.includes(state.designStyle);
+  const active = state => printLayout(state) || styles.includes(state.designStyle);
+  const fontKey = state => printLayout(state) ? state.fontFamily ?? 'sans' : state.themeKey &&
     (!window.CronoThemes || window.CronoThemes.isValidKey(state.themeKey))
     ? state.fontFamily
     : state.designStyle === 'gantt' || state.designStyle === 'kursbuch' ? 'mono' : 'sans';
@@ -65,7 +67,22 @@ window.CronoDesigns = (function() {
     return commands;
   }
 
+  function shortenText(value, width, measure) {
+    if (measure(value) <= width) return value;
+    if (measure('…') > width) return '';
+    const characters = Array.from(value);
+    let lo = 0;
+    let hi = characters.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (measure(characters.slice(0, mid).join('') + '…') <= width) lo = mid;
+      else hi = mid - 1;
+    }
+    return characters.slice(0, lo).join('').trimEnd() + '…';
+  }
+
   function monthCommands(state, geo, month, index, left) {
+    if (printLayout(state)) return printMonthCommands(state, geo, month, index, left);
     const commands = [];
     const style = state.designStyle;
     const colors = window.CronoThemes
@@ -97,6 +114,10 @@ window.CronoDesigns = (function() {
     const w = metrics.dayColumnWidthMm;
     const h = geo.hDayMm;
     const fullWidth = metrics.contentWidthMm;
+    const ganttGutter = Math.min(45, w * 0.55);
+    const ganttDateWidth = Math.min(16, ganttGutter * 0.42);
+    const ganttWeekWidth = Math.min(12, ganttGutter * 0.32);
+    const ganttLaneWidth = (w - ganttGutter) / geo.subColumns;
     const line = (x1, y1, x2, y2, width = 0.15, dash = false) =>
       commands.push({ type: 'line', x1, y1, x2, y2, width, dash, strokeColor: gridColor });
     const rect = (rx, ry, rw, rh, fill = false, width = 0.15, fillColor = textColor) =>
@@ -129,13 +150,16 @@ window.CronoDesigns = (function() {
     if (style === 'gantt') {
       for (let col = 0; col < geo.dayColumns; col++) {
         const cx = x + col * w;
-        const strip = Math.min(15, w * 0.28);
-        const lane = (w - strip) / 3;
-        ['PROJEKTE', 'MATERIAL', 'TERMINE'].forEach((label, i) => {
-          text(label, cx + strip + lane * (i + 0.5), h * 0.78,
-            Math.min(3.75, h * 0.375), lane - 1, { align: 'center' });
-        });
-        for (let i = 0; i <= 3; i++) line(cx + strip + i * lane, h, cx + strip + i * lane, geo.hVisibleMm);
+        const labels = ['PROJEKTE', 'MATERIAL', 'TERMINE', 'NOTIZEN'];
+        for (let i = 0; i < geo.subColumns; i++) {
+          const label = ganttLaneWidth >= 22 && labels[i] ? labels[i] : String(i + 1);
+          text(label, cx + ganttGutter + ganttLaneWidth * (i + 0.5), h * 0.78,
+            Math.min(3.75, h * 0.375), ganttLaneWidth - 1, { align: 'center' });
+        }
+        for (let i = 0; i <= geo.subColumns; i++) {
+          const laneX = cx + ganttGutter + i * ganttLaneWidth;
+          line(laneX, h, laneX, geo.hVisibleMm, state.lineGrid);
+        }
       }
     }
 
@@ -181,18 +205,18 @@ window.CronoDesigns = (function() {
             textColor: weekend ? contrastText(weekendBg, dayTextColor) : dayTextColor
           });
       } else if (style === 'gantt') {
-        const laneStart = Math.min(15, w * 0.28);
-        text(date + ' ' + day.dayName, cx + 1, cy, daySize, laneStart - 2, { textColor: dayTextColor });
+        text(date + ' ' + day.dayName, cx + 1, cy, daySize, ganttDateWidth - 2, { textColor: dayTextColor });
+        detailStart = ganttDateWidth + 1;
         if (state.showKW && day.isoWeek) {
-          text('KW ' + day.isoWeek, cx + laneStart + 1, cy, weekSize,
-            Math.max(0.1, (w - laneStart) / 3 - 2), { textColor: state.calendarWeekTextColor || textColor });
+          text('KW ' + day.isoWeek, cx + detailStart, cy, weekSize,
+            ganttWeekWidth - 1, { textColor: state.calendarWeekTextColor || textColor });
+          detailStart += ganttWeekWidth;
         }
         if (day.dayName === 'Mo') {
-          line(cx, y, cx + w, y, 0.25);
-          const lane = (w - laneStart) / 3;
-          for (let n = 0; n < 3; n++) {
-            const size = Math.min(1.5, h * 0.2, lane * 0.2);
-            rect(cx + laneStart + lane * (n + 0.5) - size / 2, y - size / 2, size, size);
+          line(cx, y, cx + w, y, Math.max(0.2, (state.lineGrid ?? 0.15) * 1.5));
+          for (let n = 0; n < geo.subColumns; n++) {
+            const size = Math.min(1.5, h * 0.2, ganttLaneWidth * 0.2);
+            rect(cx + ganttGutter + ganttLaneWidth * (n + 0.5) - size / 2, y - size / 2, size, size);
           }
         }
       } else if (style === 'zen') {
@@ -216,27 +240,238 @@ window.CronoDesigns = (function() {
         text('KW ' + day.isoWeek, cx + strip + 1, cy, weekSize, 9, { textColor: state.calendarWeekTextColor || textColor });
         detailStart += 10;
       }
-      if (state.showMoon && day.moonPhase && w - detailStart > 9) {
+      const detailEnd = style === 'gantt' ? ganttGutter : w;
+      const hasTitle = day.holiday && day.holiday.title;
+      if (state.showMoon && day.moonPhase && detailEnd - detailStart > (style === 'gantt' && hasTitle ? 14 : 9)) {
         const r = Math.min(1.2, h * 0.2);
         const mx = cx + detailStart + r;
         commands.push(...moonCommands(day.moonPhase.type, mx, cy, r, state.moonOpacity, state.paperColor));
         detailStart += 2 * r + 1;
       }
-      if (day.holiday && day.holiday.title && w - detailStart > 8) {
-        text(day.holiday.title, cx + w - 2, cy, daySize * 0.85, w - detailStart - 2, { align: 'right' });
+      if (hasTitle && detailEnd - detailStart > 8) {
+        text(day.holiday.title, cx + detailEnd - 2, cy,
+          daySize * 0.85, detailEnd - detailStart - 2, { align: 'right', shorten: style === 'gantt' });
       }
     });
     return commands;
   }
 
+  function printTools(state, commands) {
+    const font = fontKey(state);
+    const measure = (value, size, bold) => window.CronoFonts.measureTextMm(value, size, font, bold);
+    const text = (value, x, centerY, size, maxWidth, options = {}) => {
+      if (maxWidth <= 0) return;
+      const fitted = shortenText(String(value), maxWidth, value => measure(value, size, options.bold).width);
+      if (!fitted) return;
+      const bounds = measure(fitted, size, options.bold);
+      commands.push({
+        type: 'text', value: fitted, x, y: centerY + (bounds.ascent - bounds.descent) / 2,
+        size, maxWidth, textColor: state.colorText || '#0f172a',
+        baseline: true, bounds, ...options
+      });
+    };
+    const line = (x1, y1, x2, y2, width = state.lineGrid ?? 0.15, options = {}) =>
+      commands.push({ type: 'line', x1, y1, x2, y2, width, strokeColor: state.colorGrid || '#94a3b8', ...options });
+    const rect = (x, y, w, h, options = {}) => commands.push({
+      type: 'rect', x, y, w, h, width: state.lineGrid ?? 0.15,
+      strokeColor: state.colorGrid || '#94a3b8', ...options
+    });
+    return { text, line, rect, measure };
+  }
+
+  function printMonthCommands(state, geo, month, index, left) {
+    const commands = [];
+    const { text, line, rect, measure } = printTools(state, commands);
+    const m = geo.getMonthMetrics(index);
+    const x = left + m.leftInsetMm;
+    const width = m.contentWidthMm;
+    const h = geo.hDayMm;
+    const top = geo.daysTopMm;
+    const style = state.designStyle;
+    const lanes = style === 'gantt' || (style === 'classic' && geo.subColumns > 1);
+    const listWidth = m.listWidthMm / geo.dayColumns;
+    const dateWidth = m.dateWidthMm;
+    const gutter = m.planningLeftMm;
+    const laneWidth = m.laneWidthMm;
+    const daySize = Math.max(12 * 25.4 / 72, Math.min(5.75, 5 * (state.fontDayScale ?? 1), h * 0.55));
+    const detailSize = 10 * 25.4 / 72;
+    const weekSize = Math.max(detailSize, Math.min(detailSize * (state.calendarWeekTextSize ?? 1), h * 0.5));
+    const headerSize = Math.max(16 * 25.4 / 72,
+      Math.min(8, 5.7 * (state.fontHeaderScale ?? 1) * (state.monthHeaderTextSize ?? 1)));
+    let title = month.label.toUpperCase();
+    if (state.headerStyle === 'titlecase') title = month.label;
+    if (state.headerStyle === 'numbered') title = `${month.monthNumber} · ${month.monthName.toUpperCase()} ${month.year}`;
+    const headerBounds = measure(title, headerSize, true);
+    const headerCenter = 5 + (headerBounds.ascent + headerBounds.descent) / 2;
+    const headerBg = state.colorHeaderBg || state.paperColor || '#ffffff';
+    if (headerBg !== '#ffffff') rect(x, 0, width, top, { fill: true, fillColor: headerBg, width: 0 });
+    text(title, state.headerAlign === 'left' ? x + 2 : x + width / 2,
+      headerCenter, headerSize, width - 4, {
+        bold: true, align: state.headerAlign === 'left' ? 'left' : 'center',
+        textColor: contrastText(window.CronoGeometry.flattenColor(headerBg, state.paperColor || '#ffffff'),
+          state.monthHeaderTextColor || state.colorHeaderText || state.colorText),
+        role: 'month'
+      });
+    const headerBottom = 5 + headerBounds.ascent + headerBounds.descent;
+    if (headerBottom + (lanes || m.notesWidthMm ? 6 : 1) > top) {
+      throw new Error('Die Kopfzone ist für die gewählte Schriftgröße zu niedrig. Bitte die Kopfzone vergrößern.');
+    }
+    line(x, top, x + width, top, Math.max(0.2, state.lineGrid ?? 0.15));
+    if (lanes) {
+      for (let col = 0; col < geo.dayColumns; col++) {
+        const cx = x + col * listWidth;
+        for (let n = 0; n < geo.subColumns; n++) {
+          text(`${style === 'gantt' ? 'SPUR' : 'PERSON'} ${n + 1}`,
+            cx + gutter + (n + 0.5) * laneWidth, top - 3, detailSize, laneWidth - 2,
+            { align: 'center', role: 'lane' });
+        }
+        for (let n = 0; n <= geo.subColumns; n++) {
+          line(cx + gutter + n * laneWidth, top, cx + gutter + n * laneWidth, geo.hVisibleMm,
+            state.lineGrid ?? 0.15, { role: 'lane-boundary' });
+        }
+      }
+    }
+    if (m.notesWidthMm) {
+      const nx = x + m.listWidthMm;
+      line(nx, top, nx, geo.hVisibleMm, Math.max(0.25, state.lineGrid ?? 0.15), { role: 'notes-boundary' });
+      text('MONATSNOTIZEN', nx + 2, top - 3, detailSize, m.notesWidthMm - 4, { role: 'notes' });
+      for (let y = top + 10; y < geo.hVisibleMm - 1; y += 10) {
+        line(nx + 2, y, x + width - 2, y, state.lineGrid, { role: 'notes-line' });
+      }
+    }
+    const validDays = month.days.filter(day => day.isValid);
+    if (style === 'wochenagenda') {
+      for (let i = 0; i < validDays.length;) {
+        const start = validDays[i];
+        const week = window.CronoGeometry.getISOWeek(new Date(month.year, Number(month.monthNumber) - 1, start.dayNum));
+        let end = i + 1;
+        while (end < validDays.length && validDays[end].dayName !== 'Mo') end++;
+        const y1 = geo.getDayTopMm(start.dayNum);
+        const y2 = geo.getDayTopMm(validDays[end - 1].dayNum) + h;
+        line(x + m.weekWidthMm - 1, y1 + 1, x + m.weekWidthMm - 1, y2 - 1, 0.25, { role: 'week-bracket' });
+        line(x + m.weekWidthMm - 3, y1 + 1, x + m.weekWidthMm - 1, y1 + 1, 0.25);
+        line(x + m.weekWidthMm - 3, y2 - 1, x + m.weekWidthMm - 1, y2 - 1, 0.25);
+        if (state.showKW) text(`KW ${week}`, x + 1, (y1 + y2) / 2, weekSize, m.weekWidthMm - 5,
+          { role: 'week', textColor: state.calendarWeekTextColor || state.colorText });
+        i = end;
+      }
+    }
+    for (const day of validDays) {
+      const pos = geo.getDayPosition(day.dayNum);
+      const cx = x + pos.column * listWidth;
+      const y = geo.getDayTopMm(day.dayNum);
+      const cy = y + h / 2;
+      const dateX = cx + m.weekWidthMm;
+      const background = day.holiday?.color || (day.isSunday ? state.colorSundayBg || state.colorWeekendBg
+        : day.isSaturday ? state.colorSaturdayBg || state.colorWeekendBg : null);
+      if (background) {
+        // Flatten once so overlapping accents cannot accumulate beyond the selected tint.
+        commands.unshift({ type: 'rect', x: dateX, y, w: listWidth - m.weekWidthMm, h,
+          fill: true, fillColor: window.CronoGeometry.flattenColor(background, state.paperColor || '#ffffff'), width: 0 });
+      }
+      const bg = background ? window.CronoGeometry.flattenColor(background, state.paperColor || '#ffffff') : state.paperColor || '#ffffff';
+      const dayColor = contrastText(bg, day.isSunday ? state.colorSundayText : day.isSaturday ? state.colorSaturdayText : state.colorText);
+      const isWeekStart = day.dayName === 'Mo';
+      line(dateX, y + h, cx + listWidth, y + h, state.lineGrid ?? 0.15,
+        { dash: style === 'zen', role: 'day-line' });
+      if (isWeekStart) line(dateX, y, cx + listWidth, y,
+        Math.max(0.25, state.lineGrid ?? 0.15), { role: 'week-boundary' });
+      const label = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
+      if (style === 'kursbuch') {
+        const ordinal = Math.floor((Date.UTC(month.year, Number(month.monthNumber) - 1, day.dayNum) - Date.UTC(month.year, 0, 1)) / 86400000) + 1;
+        text(String(ordinal).padStart(3, '0'), dateX + 1, cy, detailSize, 8, { role: 'ordinal' });
+      }
+      const hasEvent = !!day.holiday?.title;
+      text(label, dateX + (style === 'kursbuch' ? 10 : 2), lanes && hasEvent ? y + h * 0.28 : cy,
+        daySize, dateWidth - (style === 'kursbuch' ? 11 : 3),
+        { bold: style === 'midcentury', role: 'day', textColor: dayColor });
+      let detailStart = cx + gutter + 1;
+      if (state.showKW && day.isoWeek && style !== 'wochenagenda') {
+        text(`KW ${day.isoWeek}`, lanes ? cx + dateWidth : detailStart,
+          lanes && hasEvent ? y + h * 0.28 : cy, weekSize, 14,
+          { role: 'week', textColor: contrastText(bg, state.calendarWeekTextColor || state.colorText) });
+        if (!lanes) detailStart += 15;
+      }
+      if (style === 'fokus') {
+        const box = Math.min(4, h - 2);
+        rect(detailStart, cy - box / 2, box, box, { role: 'checkbox' });
+        detailStart += box + 3;
+        line(detailStart, y + h - 1.5, cx + listWidth - 2, y + h - 1.5, state.lineGrid, { role: 'writing' });
+      }
+      if (state.showMoon && day.moonPhase) {
+        const moonX = lanes ? null : detailStart + 1.2;
+        if (moonX !== null) {
+          commands.push(...moonCommands(day.moonPhase.type, moonX, cy, 1.2, state.moonOpacity, background, state.paperColor));
+          detailStart += 4;
+        }
+      }
+      if (hasEvent) {
+        const eventTitle = day.events?.length > 1 ? `[${day.events.length}] ${day.holiday.title}` : day.holiday.title;
+        text(eventTitle, lanes ? cx + 2 : detailStart, lanes ? y + h * 0.78 : cy,
+          detailSize, lanes ? gutter - 4 : cx + listWidth - detailStart - 2,
+          { role: 'event', textColor: contrastText(bg, day.holiday.textColor || state.colorText) });
+      }
+      if (!lanes && style !== 'fokus' && !hasEvent) {
+        for (let n = 1; n <= (state.guideLinesCount ?? 0); n++) {
+          const gy = y + h * n / ((state.guideLinesCount ?? 0) + 1);
+          line(cx + gutter + 1, gy, cx + listWidth - 2, gy, state.lineGrid,
+            { dash: state.guideLinesStyle === 'solid' ? false : state.guideLinesStyle || 'dashed', role: 'guide' });
+        }
+      }
+    }
+    if (geo.dayColumns === 2) line(x + listWidth, top, x + listWidth, geo.hVisibleMm, state.lineGrid);
+    return commands;
+  }
+
+  function bufferCommands(state, geo, side) {
+    const commands = [];
+    const { text, line, rect } = printTools(state, commands);
+    const width = side === 'left' ? geo.leadInMm : geo.leadOutMm;
+    const x = side === 'left' ? 0 : geo.lTotalMm - width;
+    const content = side === 'left' ? state.pufferLeftContent : state.pufferRightContent;
+    const detail = 10 * 25.4 / 72;
+    const header = 16 * 25.4 / 72;
+    if (content === 'title') {
+      text(state.bannerCustomTitle || `CRONOSCROLL ${state.year}`, x + width / 2, geo.hVisibleMm / 2 - 5,
+        header, width - 10, { bold: true, align: 'center', role: 'buffer-title' });
+      text('14-Monate-Endlosbanner', x + width / 2, geo.hVisibleMm / 2 + 5, detail, width - 10, { align: 'center' });
+    } else if (content === 'notes') {
+      text('NOTIZEN', x + 5, 12, header, width - 10, { bold: true });
+      for (let y = 25; y < geo.hVisibleMm - 4; y += 9) {
+        rect(x + 5, y - 4, 4, 4);
+        line(x + 12, y, x + width - 5, y);
+      }
+    } else if (content === 'year_overview') {
+      text(`JAHRESÜBERSICHT ${state.year}`, x + width / 2, 10, header, width - 10, { bold: true, align: 'center' });
+      const cellW = (width - 10) / 3;
+      const cellH = (geo.hVisibleMm - 25) / 4;
+      for (let month = 0; month < 12; month++) {
+        const mx = x + 5 + (month % 3) * cellW;
+        const my = 25 + Math.floor(month / 3) * cellH;
+        text(window.CronoHolidays.MONTH_NAMES[month], mx, my, header, cellW - 3, { bold: true, role: 'overview-month' });
+        const offset = (new Date(state.year, month, 1).getDay() + 6) % 7;
+        const count = new Date(state.year, month + 1, 0).getDate();
+        for (let d = 1; d <= count; d++) {
+          const slot = offset + d - 1;
+          text(d, mx + (slot % 7) * cellW / 7, my + 10 + Math.floor(slot / 7) * 7,
+            12 * 25.4 / 72, cellW / 7 - 0.5, { role: 'overview-day' });
+        }
+      }
+    }
+    return commands;
+  }
+
+  const lineDash = c => !c.dash ? [] : c.dash === 'dashed' ? [1.2, 0.8] : [0.2, 0.8];
+
   function drawCanvas(ctx, commands, scale, font) {
     ctx.save();
+    ctx.fontKerning = 'none';
     ctx.textBaseline = 'middle';
     commands.forEach(c => {
       ctx.strokeStyle = c.strokeColor || '#000000';
       ctx.fillStyle = c.fillColor || (c.white ? '#ffffff' : '#000000');
-      ctx.lineWidth = (c.width || 0.15) * scale;
-      ctx.setLineDash(c.dash ? [0.2 * scale, 0.8 * scale] : []);
+      ctx.lineWidth = (c.width ?? 0.15) * scale;
+      ctx.setLineDash(lineDash(c).map(value => value * scale));
       if (c.type === 'line') {
         ctx.beginPath(); ctx.moveTo(c.x1 * scale, c.y1 * scale);
         ctx.lineTo(c.x2 * scale, c.y2 * scale); ctx.stroke();
@@ -247,10 +482,18 @@ window.CronoDesigns = (function() {
         ctx.beginPath(); ctx.arc(c.x * scale, c.y * scale, c.r * scale, 0, 2 * Math.PI);
         if (c.fill) ctx.fill(); else ctx.stroke();
       } else {
+        ctx.textBaseline = c.baseline ? 'alphabetic' : 'middle';
         ctx.font = `${c.bold ? 'bold ' : ''}${c.size * scale}px ${font}`;
         ctx.textAlign = c.align || 'left';
         ctx.fillStyle = c.textColor || (c.white ? '#ffffff' : '#000000');
-        ctx.fillText(c.value, c.x * scale, c.y * scale, Math.max(0.1, c.maxWidth * scale));
+        if (c.baseline) {
+          ctx.fillText(c.value, c.x * scale, c.y * scale);
+        } else if (c.shorten) {
+          const value = shortenText(c.value, c.maxWidth * scale, text => ctx.measureText(text).width);
+          if (value) ctx.fillText(value, c.x * scale, c.y * scale);
+        } else {
+          ctx.fillText(c.value, c.x * scale, c.y * scale, Math.max(0.1, c.maxWidth * scale));
+        }
       }
     });
     ctx.restore();
@@ -266,8 +509,8 @@ window.CronoDesigns = (function() {
     commands.forEach(c => {
       const stroke = hexRgb(c.strokeColor || '#000000', background);
       doc.setDrawColor(...stroke);
-      doc.setLineWidth(c.width || 0.15);
-      doc.setLineDashPattern(c.dash ? [0.2, 0.8] : [], 0);
+      doc.setLineWidth(c.width ?? 0.15);
+      doc.setLineDashPattern(lineDash(c), 0);
       if (c.type === 'line') doc.line(c.x1, c.y1, c.x2, c.y2);
       else if (c.type === 'rect') {
         doc.setFillColor(...hexRgb(c.fillColor || '#000000', background));
@@ -280,9 +523,12 @@ window.CronoDesigns = (function() {
         doc.setFont(font, c.bold ? 'bold' : 'normal');
         let size = c.size * 72 / 25.4;
         doc.setFontSize(size);
-        const width = doc.getTextWidth(c.value);
-        if (width > c.maxWidth) { size *= c.maxWidth / width; doc.setFontSize(size); }
-        doc.text(c.value, c.x, c.y + size * 25.4 / 72 * 0.35, { align: c.align || 'left' });
+        const value = c.shorten ? shortenText(c.value, c.maxWidth, text => doc.getTextWidth(text)) : c.value;
+        if (!c.shorten && !c.baseline) {
+          const width = doc.getTextWidth(value);
+          if (width > c.maxWidth) { size *= c.maxWidth / width; doc.setFontSize(size); }
+        }
+        if (value) doc.text(value, c.x, c.y + (c.baseline ? 0 : size * 25.4 / 72 * 0.35), { align: c.align || 'left' });
       }
 
     });
@@ -296,14 +542,15 @@ window.CronoDesigns = (function() {
 
   function svgCommands(commands, font) {
     return commands.map(c => {
-      if (c.type === 'line') return `<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="${c.strokeColor || '#000'}" stroke-width="${c.width}"${c.dash ? ' stroke-dasharray="0.2 0.8"' : ''}/>`;
+      if (c.type === 'line') return `<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="${c.strokeColor || '#000'}" stroke-width="${c.width}"${c.dash ? ` stroke-dasharray="${lineDash(c).join(' ')}"` : ''}/>`;
       if (c.type === 'rect') return `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="${c.fill ? c.fillColor || '#000' : 'none'}" stroke="${c.strokeColor || '#000'}" stroke-width="${c.width}"/>`;
       if (c.type === 'circle') return `<circle cx="${c.x}" cy="${c.y}" r="${c.r}" fill="${c.fill ? c.fillColor || '#000' : 'none'}" stroke="${c.strokeColor || '#000'}" stroke-width="0.15"/>`;
       const anchor = c.align === 'center' ? 'middle' : c.align === 'right' ? 'end' : 'start';
+      if (c.baseline) return `<text x="${c.x}" y="${c.y}" text-anchor="${anchor}" style="font-family:'${escapeXml(font)}';font-kerning:none" font-size="${c.size}" font-weight="${c.bold ? 'bold' : 'normal'}" fill="${c.textColor || '#000'}">${escapeXml(c.value)}</text>`;
       const clipX = c.x - (c.align === 'center' ? c.maxWidth / 2 : c.align === 'right' ? c.maxWidth : 0);
       return `<svg x="${clipX}" y="${c.y - c.size}" width="${Math.max(0.1, c.maxWidth)}" height="${c.size * 2}" viewBox="0 0 ${Math.max(0.1, c.maxWidth)} ${c.size * 2}" overflow="hidden"><text x="${c.x - clipX}" y="${c.size * 1.35}" text-anchor="${anchor}" style="font-family:'${escapeXml(font)}'" font-size="${c.size}" font-weight="${c.bold ? 'bold' : 'normal'}" fill="${c.textColor || (c.white ? '#fff' : '#000')}">${escapeXml(c.value)}</text></svg>`;
     });
   }
 
-  return { styles, active, fontKey, monthCommands, moonCommands, drawCanvas, drawPdf, svgCommands };
+  return { styles, modes, printLayout, active, fontKey, monthCommands, bufferCommands, moonCommands, drawCanvas, drawPdf, svgCommands };
 })();

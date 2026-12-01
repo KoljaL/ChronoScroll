@@ -136,12 +136,16 @@ window.CronoFonts = (function() {
     return font ? `"${font.family}"` : null;
   }
 
-  function registerPdfFont(doc, fontKey) {
+  function getFontData(fontKey) {
     const font = fontKey === 'custom'
       ? customFont
       : window.CronoEmbeddedFonts[getStandardFontKey(fontKey)];
     if (!font) throw new Error('Die ausgewählte Schrift ist nicht verfügbar. Bitte erneut auswählen.');
+    return font;
+  }
 
+  function registerPdfFont(doc, fontKey) {
+    const font = getFontData(fontKey);
     if (!doc || typeof doc.addFileToVFS !== 'function' || typeof doc.addFont !== 'function') {
       throw new Error('Die PDF-Schrift kann in dieser Exportumgebung nicht registriert werden.');
     }
@@ -172,12 +176,91 @@ window.CronoFonts = (function() {
     return customFont ? customFont.fileName : '';
   }
 
+  const metricCache = new Map();
+
+  function measureTextMm(value, size, fontKey = 'sans', bold = false) {
+    const font = getFontData(fontKey);
+    const data = font.styles[bold ? 'bold' : 'normal'];
+    let metric = metricCache.get(data);
+    if (!metric) {
+      const bytes = decodeBase64(data);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const tables = {};
+      for (let i = 0; i < view.getUint16(4); i++) {
+        const p = 12 + i * 16;
+        const tag = String.fromCharCode(...bytes.subarray(p, p + 4));
+        tables[tag] = view.getUint32(p + 8);
+      }
+      const units = view.getUint16(tables.head + 18);
+      const longLoca = view.getInt16(tables.head + 50) === 1;
+      const advances = view.getUint16(tables.hhea + 34);
+      let cmap, cmap12;
+      for (let i = 0; i < view.getUint16(tables.cmap + 2); i++) {
+        const p = tables.cmap + 4 + i * 8;
+        const subtable = tables.cmap + view.getUint32(p + 4);
+        if (view.getUint16(subtable) === 12) cmap12 = subtable;
+        if (view.getUint16(subtable) === 4) {
+          cmap = subtable;
+          if (view.getUint16(p) === 3) break;
+        }
+      }
+      cmap = cmap ?? cmap12;
+      if (cmap === undefined) throw new Error('Die Schrift benötigt eine Unicode-Zeichentabelle (Format 4 oder 12).');
+      const format12 = view.getUint16(cmap) === 12;
+      const segments = format12 ? 0 : view.getUint16(cmap + 6) / 2;
+      const ends = cmap + 14;
+      const starts = ends + segments * 2 + 2;
+      const deltas = starts + segments * 2;
+      const offsets = deltas + segments * 2;
+      const glyph = code => {
+        if (format12) {
+          for (let i = 0; i < view.getUint32(cmap + 12); i++) {
+            const p = cmap + 16 + i * 12;
+            if (code >= view.getUint32(p) && code <= view.getUint32(p + 4)) {
+              return view.getUint32(p + 8) + code - view.getUint32(p);
+            }
+          }
+          return 0;
+        }
+        for (let i = 0; i < segments; i++) {
+          if (code > view.getUint16(ends + i * 2)) continue;
+          if (code < view.getUint16(starts + i * 2)) return 0;
+          const delta = view.getInt16(deltas + i * 2);
+          const offset = view.getUint16(offsets + i * 2);
+          if (!offset) return (code + delta) & 0xffff;
+          const id = view.getUint16(offsets + i * 2 + offset + 2 * (code - view.getUint16(starts + i * 2)));
+          return id ? (id + delta) & 0xffff : 0;
+        }
+        return 0;
+      };
+      metric = { view, tables, units, longLoca, advances, glyph };
+      metricCache.set(data, metric);
+    }
+    const { view, tables, units, longLoca, advances, glyph } = metric;
+    let width = 0, ascent = 0, descent = 0;
+    for (const char of String(value)) {
+      const id = glyph(char.codePointAt(0));
+      width += view.getUint16(tables.hmtx + Math.min(id, advances - 1) * 4);
+      const loca = index => longLoca
+        ? view.getUint32(tables.loca + index * 4) : view.getUint16(tables.loca + index * 2) * 2;
+      const offset = loca(id);
+      if (loca(id + 1) > offset) {
+        const p = tables.glyf + offset;
+        ascent = Math.max(ascent, view.getInt16(p + 8));
+        descent = Math.max(descent, -view.getInt16(p + 4));
+      }
+    }
+    return { width: width / units * size, ascent: ascent / units * size, descent: descent / units * size };
+  }
+
   return {
     loadStandardFonts,
     loadCustomFont,
     getCanvasFamily,
     registerPdfFont,
     hasCustomFont,
-    getCustomFontName
+    getCustomFontName,
+    measureTextMm,
+    getFontData
   };
 })();

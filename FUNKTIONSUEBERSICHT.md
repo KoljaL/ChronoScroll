@@ -35,13 +35,13 @@ Die Maße bestimmen die Kalendergeometrie und die Basis der Zuschnittliste. Die 
 | Noch benötigt? | Funktion | README | Webseite | Details / Einschränkungen |
 |---|---|---|---|---|
 | [ ] | Zieljahr wählen | Ja | Ja | Eingabefeld mit HTML-Grenzen 1900–2100; der Jahreswechsel berechnet Feiertage und Ferien neu und ersetzt die bisherige Terminliste. |
-| [ ] | Sichtbare Höhe der Schreibplatte einstellen | Ja | Ja | Standard 32 cm; je nach Monatslayout wird die Höhe in 32 (einspaltig) oder 17 (zweispaltig) Zeilen aufgeteilt. |
+| [ ] | Sichtbare Höhe der Schreibplatte einstellen | Ja | Ja | Standard 29,7 cm bei 42 cm Breite: A3-Sichtfenster, nicht Rollenformat. Neue Defaults und Built-ins haben eine separate 22–24-mm-Kopfzone; Resthöhe für 31 bzw. 16 Tageszeilen. Vollständige Altvorlagen behalten ohne Kopfzonenfeld die bisherige Aufteilung und gespeicherte Maße. |
 | [ ] | Breite des Drei-Monats-Sichtfensters einstellen | Ja | Ja | Standard 42 cm; eine Monatsspalte ist ein Drittel davon breit. |
 | [ ] | Vorlauf und Nachlauf getrennt einstellen | Teilw. | Ja | Standard jeweils 15 cm; die README beschreibt einen gemeinsamen Puffer. **Achtung:** Der Geometriecode ersetzt den Wert `0` durch 15 cm. |
 | [ ] | Wickelzugabe links und rechts einstellen | Nein | Ja | (`input-winding-allowance-left/right`, 0–200 mm, Standard 0 mm) Verlängern den effektiven Vorlauf (`leadInMm`) bzw. Nachlauf (`leadOutMm`) und damit die Gesamtlänge `lTotalMm`; gedacht für Papier, das auf den Walzen aufgewickelt bleibt. |
 | [ ] | Papiergrammatur einstellen | Nein | Ja | (`input-paper-grammage`, 60–250 g/m², Standard 80 g/m²) Rein deklarativer Parameter; wird als Näherung für die Papierdicke an das CAD-Modul weitergegeben und beeinflusst dort den berechneten Rollendurchmesser. |
-| [ ] | Automatisch berechnete Monatsbreite, Tagesfeldhöhe und Rollenlänge ablesen | Ja | Ja | Bei Standardmaßen 14 cm, 1 cm im einspaltigen oder ca. 1,88 cm im zweispaltigen Layout sowie 226 cm; die Rollenlänge bleibt layoutunabhängig. |
-| [ ] | Inhalt des linken Vorlaufs auswählen | Nein | Teilw. | Vorschau: Montagebereich, Titel, Jahresübersicht oder Notiz-/To-do-Bereich. PDF berücksichtigt nur Titel oder Montagebeschriftung; SVG nur Montagebeschriftung. |
+| [ ] | Automatisch berechnete Monatsbreite, Tagesfeldhöhe und Rollenlänge ablesen | Ja | Ja | Bei Standardmaßen 14 cm, ca. 0,887 / 1,719 cm Tageshöhe (22-mm-Kopfzone) und 226 cm Rollenlänge. Die A3-Höhe ändert die Länge nicht. |
+| [ ] | Inhalt des linken Vorlaufs auswählen | Ja | Teilw. | Mit separater Kopfzone übernehmen alle Ausgaben Titel, Jahresübersicht und Notizen in physischen Schriftgrößen. Alte Layouts behalten ihre bisherigen Exportpfade. |
 | [ ] | Eigenen Titel für den Vorlauf eingeben | Nein | Teilw. | In Vorschau und PDF bei Auswahl „Großer Kalendertitel“; nicht im SVG. |
 | [ ] | Inhalt des rechten Nachlaufs auswählen | Nein | Teilw. | Vorschau: Montagebereich oder Jahresrückblick mit Notizlinien; PDF und SVG zeigen stattdessen Montagebeschriftung. |
 
@@ -54,6 +54,9 @@ Diese Einstellungen beeinflussen die Darstellung der Tageszeilen und Monatsköpf
 | [ ] | Tageslisten pro Monat ein- oder zweispaltig anordnen | Ja | Ja | Zweispaltig: Tage 1–15 links, 16–31 rechts; der Monatskopf spannt beide Listen. Sichtfenster, Monatsbreite und Bannerlänge bleiben unverändert. |
 | [ ] | Monate optisch trennen | Ja | Ja | Für beide Tageslistenlayouts unabhängig: optional 0,1–20 mm breiter farbiger Streifen oder Streifen in Papierfarbe, auf Wunsch einschließlich Kopfzeile. Tagesfelder werden schmaler; Vorschau und PDF-, SVG- und PNG-Export übernehmen die Trennung. |
 | [ ] | Tageszeilen in Personen-Spalten aufteilen | Nein | Ja | Eine bis vier Spalten; in Vorschau, PDF und SVG vorhanden, mit unterschiedlichen Linienstilen. |
+| [ ] | Gantt-Planungsspuren anzeigen | Ja | Ja | Gleich breite, beschriftete Spuren nach Vorlageneinstellung; Datum, KW und Termintext stehen links davon. |
+| [ ] | Wochenagenda, Notizatelier und Fokus-Checkliste wählen | Ja | Ja | Wochenklammer mit einmaliger KW je Abschnitt; eigenständige Monats-Notizspalte; leere tägliche Abhakfelder mit Schreibbereich. Einspaltig ohne Zusatzspalten; nicht unterstützte Kombinationen werden erklärt und deaktiviert. |
+| [ ] | Separate Kopfzone einstellen | Ja | Ja | 18–40 mm, Standard 22 mm, Gantt-Vorlagen 24 mm; mindestens 5 mm Luft über den tatsächlichen Monatsnamen-Glyphen. Leer erhält die Altaufteilung. |
 | [ ] | Schreiblinien pro Tag einstellen | Nein | Ja | Keine bis drei Hilfslinien; auch in PDF und SVG. |
 | [ ] | Stil der Schreiblinien wählen | Nein | Teilw. | Gestrichelt, gepunktet oder durchgezogen in der Vorschau; PDF zeichnet durchgezogene, SVG gestrichelte Linien unabhängig von der Auswahl. |
 | [ ] | Kalenderwochen ein- und ausblenden | Nein | Ja | ISO-8601-Kalenderwochen an Montagen; auch in PDF und SVG. |
@@ -64,17 +67,17 @@ Diese Einstellungen beeinflussen die Darstellung der Tageszeilen und Monatsköpf
 
 ## 4. Erscheinungsbild und Typografie
 
-Farben und Schrift bestimmen das Erscheinungsbild. Farbwelten ändern mehrere Stilwerte zugleich; einzelne Werte lassen sich anschließend separat einstellen. Sie sind unabhängig von der Kalenderdarstellung und wirken auch auf alle fünf Spezialdarstellungen.
+Farben und Schrift bestimmen das Erscheinungsbild. Farbwelten ändern mehrere Stilwerte zugleich; einzelne Werte lassen sich anschließend separat einstellen. Sie sind unabhängig von der Kalenderdarstellung. Mit separater Kopfzone verwenden Vorschau, PNG, PDF und SVG gemeinsame Millimeter-Zeichenbefehle und TTF-Messwerte: Datum/Wochentag mindestens 12 pt, Termin/KW/Spur mindestens 10 pt, Monatsnamen mindestens 16 pt. Lange Zusatztexte werden gekürzt, nicht verkleinert.
 
 | Noch benötigt? | Funktion | README | Webseite | Details / Einschränkungen |
 |---|---|---|---|---|
-| [ ] | Kalenderdarstellung wählen | Nein | Ja | Klassisch oder eine von fünf Spezialdarstellungen; Auswahlkarten zeigen eine Kurzbeschreibung und den ausgewählten Zustand. Unabhängig von der Farbwelt. |
-| [ ] | Farbwelt auswählen | Nein | Ja | Minimalist, Holz & Sepia, Blueprint oder Wald & Salbei; setzt Palette und Schriftfamilie, bleibt bearbeitbar und kann mit jeder Kalenderdarstellung kombiniert werden. |
+| [ ] | Kalenderdarstellung wählen | Ja | Ja | Klassisch, fünf bisherige Spezialdarstellungen und drei neue Modi; Auswahlkarten zeigen Beschreibung, Zustand und gegebenenfalls Kombinationshinweise. |
+| [ ] | Farbwelt auswählen | Ja | Ja | Sieben Farbwelten mit weißem Papier und Monatskopf, Lato und Wochenendakzenten bis 12 % Deckkraft. Die einzelnen Einstellungen bleiben bearbeitbar. |
 | [ ] | Mitgelieferte Schrift auswählen | Ja | Teilw. | Lato, PT Serif und Cousine sowie eine weitere Lato-Auswahl; Vorschau und PDF verwenden eingebettete Schriften, SVG eine fest vorgegebene Systemschrift. |
 | [ ] | Eigene TTF-Schrift lokal laden | Ja | Teilw. | Für Vorschau und PDF; eine Datei für normale, fette und kursive Stellen. Nach Neuladen erneut auswählen; SVG übernimmt sie nicht. Erkennbare übergroße Kerning-Untertabellen lösen eine Warnung aus. |
 | [ ] | Schriftgröße der Monatsköpfe skalieren | Ja | Teilw. | In Vorschau und PDF; SVG verwendet eine feste Größe. |
 | [ ] | Schriftgröße der Tageszeilen skalieren | Ja | Teilw. | In Vorschau und PDF; SVG verwendet eine feste Größe. |
-| [ ] | Papierfarbe wählen | Nein | Ja | Hintergrund des Kalenders und der Puffer bei Spezialdesigns; im klassischen Design haben die Puffer weiterhin eine eigene feste Hintergrundfarbe. |
+| [ ] | Papierfarbe wählen | Ja | Ja | Alle 15 Built-ins liefern weiße Normal-, Kopf-, Leer- und Pufferflächen sowie Lato. Nur optionale Wochenend-/Ereignisakzente sind getönt (bis 12 %), Texte kontrastreich. Eigene Farbwerte bleiben bearbeitbar. |
 | [ ] | Stärke der Rasterlinien einstellen | Ja | Ja | Eingabe in Millimetern; Vorschau skaliert auf Bildschirmdarstellung. |
 | [ ] | Stärke des Außenrahmens einstellen | Ja | Ja | Eingabe in Millimetern; Vorschau skaliert auf Bildschirmdarstellung. |
 | [ ] | Rasterfarbe wählen | Ja | Ja | Für Kalenderlinien. |
@@ -113,18 +116,21 @@ Vorlagen liegen im lokalen Browserspeicher und sind an den jeweiligen Browser bz
 | [ ] | Aktuellen Stand unter einem Namen speichern | Ja | Ja | Speichert den Anwendungszustand einschließlich Terminliste; ein bestehender Name wird überschrieben. |
 | [ ] | Gespeicherte Vorlage laden | Ja | Ja | Stellt gespeicherte Einstellungen einschließlich Ereignisfarben und Termine wieder her. Eigene TTF-Dateien selbst werden nicht mitgespeichert und müssen nach Neuladen erneut gewählt werden. |
 | [ ] | Gespeicherte Vorlage löschen | Ja | Ja | Entfernt die betreffende Vorlage aus dem lokalen Browserspeicher. |
+| [ ] | Integrierten Katalog laden | Ja | Ja | Genau 15 Vorlagen aus zwei JSON-Quellen; deterministisch über `npm run presets:generate` erzeugt und ohne Laufzeit-Fetch auch unter `file://` verfügbar. |
+| [ ] | Neue Modi und Kopfzone teilen | Ja | Ja | Bestehende Share-Feldreihenfolge bleibt erhalten; `headerHeightMm` ist zuletzt angehängt. Fehlend/null erhält Altverhalten, neue Modi verwenden dann 22 mm. Ungültige Kombinationen werden ohne Teiländerung gemeldet. |
 
 ## 7. Druckdaten und Bauunterlagen
 
-Die Exporte werden aus dem aktuellen Stand erzeugt. Vorschau, PDF, SVG und PNG verwenden nicht überall dieselbe Darstellung; insbesondere die Einschränkungen bei Pufferinhalten, Mondphasen und Schrift sind oben aufgeführt.
+Die Exporte werden aus dem aktuellen Stand erzeugt. Für neue Defaults und alle 15 Built-ins sind Kalendertext und Pufferinhalte über gemeinsame Zeichenbefehle vereinheitlicht. Die oben beschriebenen alten Renderer-Einschränkungen gelten nur noch für vollständige Altlayouts ohne separate Kopfzone.
 
 | Noch benötigt? | Funktion | README | Webseite | Details / Einschränkungen |
 |---|---|---|---|---|
 | [ ] | Rollen-PDF für Plotter herunterladen | Ja | Ja | Vektor-PDF `Rollkalender-[Jahr].pdf` mit deutschem Kalendarium und eingebetteter Schrift; benötigt jsPDF. |
+| [ ] | A3-Druckprobe erzeugen | Ja | Ja | `npm run print:proof` erzeugt sieben A3-Querformat-PDF-Seiten und SVG-Seiten/-Ausschnitte. Ohne Seitenanpassung bei 100 % drucken; die physische Papierprüfung ist eine zusätzliche Nutzerabnahme. |
 | [ ] | Schnittmarken-Stil wählen | Nein | Ja | (`select-crop-mark-style`: `none` / `corners` / `lines`) Ersetzt den binären Schalter `showCropMarks`. `corners` zeichnet L-förmige Ecken, `lines` gestrichelte Vollbreitenlinien an Vorlauf- und Nachlaufkante; gilt für Canvas-Vorschau, PDF und SVG. |
 | [ ] | Geschätzten Schwarz- und Farbauftrag der ganzen Rolle anzeigen und Farbdeckung reduzieren | Nein | Ja | Statusleiste: K und summiertes C+M+Y aus einer verkleinerten RGB-Renderung; im Tab „Erscheinung“ lassen sich Änderungsvorschläge vergleichen und einzeln anwenden. Ohne Druckerprofil keine verbindliche Verbrauchs- oder Preisangabe. |
 | [ ] | Rollen-SVG herunterladen | Nein | Ja | `Rollkalender-[Jahr].svg`; verwendet einen eigenen Renderer und übernimmt nicht alle Vorschau-Einstellungen. |
-| [ ] | Rollen-PNG herunterladen | Nein | Teilw. | Als „300 DPI“ angeboten und aus der Rollenansicht gerendert. Das rote Sichtfenster wird mitgezeichnet; die tatsächliche Pixelgröße hängt auch vom Geräte-Pixelverhältnis ab. |
+| [ ] | Rollen-PNG herunterladen | Ja | Ja | 300 DPI aus der Rollenansicht, ohne rotes Sichtfenster und unabhängig vom Geräte-Pixelverhältnis. Layout und Typografie entsprechen der Vorschau. |
 | [ ] | Dynamische Material- und Zuschnittliste anzeigen | Teilw. | Ja | Zeigt Maße für zwei Tragleisten, zwei Rundstäbe, eine Schreibplatte, die Papierbahn und Tageszeilenhöhe. Die README gibt Bauempfehlungen, beschreibt aber keinen interaktiven Dialog. |
 | [ ] | Zuschnittliste in die Zwischenablage kopieren | Nein | Ja | Text mit Maßen und Materialvorschlägen; setzt verfügbare Zwischenablageberechtigung voraus. |
 
