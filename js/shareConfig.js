@@ -164,8 +164,11 @@ window.CronoShare = (function() {
     return `${baseUrl}?config=${encode([1, values, state.country, state.bundesland, separators])}`;
   }
 
-  function createCurrentUrl(state) {
-    return createUrl(state, false);
+  function createCurrentUrl(state, monthIndex) {
+    const url = createUrl(state, false);
+    if (monthIndex === undefined) return url;
+    if (!number(0, 11, true)(monthIndex)) throw new Error('Ungültiger Dreimonatsindex.');
+    return `${url}&month=${monthIndex}&mode=calendar`;
   }
 
   function createNextYearUrl(state) {
@@ -178,6 +181,10 @@ window.CronoShare = (function() {
     if (!encoded || params.getAll('config').length !== 1) return;
     const data = decode(encoded);
     if (!Array.isArray(data) || data.length !== 5 || data[0] !== 1 || !Array.isArray(data[1])) return;
+    const monthValues = params.getAll('month');
+    if (monthValues.length && (monthValues.length !== 1 || !/^(?:[0-9]|1[01])$/.test(monthValues[0]))) {
+      return 'Der Konfigurationslink wurde nicht geladen: Ungültiger Dreimonatsindex.';
+    }
     const state = {
       ...target,
       monthSeparators: {
@@ -218,6 +225,10 @@ window.CronoShare = (function() {
     if (window.CronoGeometry && typeof window.CronoGeometry.getLayoutError === 'function') {
       const error = window.CronoGeometry.getLayoutError(state);
       if (error) return `Der Konfigurationslink wurde nicht geladen: ${error}`;
+    }
+    if (monthValues.length) {
+      state.currentMonthIndex = Number(monthValues[0]);
+      state.viewMode = 'plate';
     }
     Object.assign(target, state);
   }

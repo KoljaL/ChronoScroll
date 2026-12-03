@@ -143,6 +143,7 @@ Alle Abmessungen leiten sich dynamisch von der montierten Schreibplatte ab:
   * Individuelle Zeiträume (Urlaube, Geburtstage, Meilensteine) frei hinzufügbar und editierbar.
 * **Vorlagen und Teilen:**
   * **15 integrierte Vorlagen:** fünf überarbeitete Bestandsvorlagen, fünf neue klassische Varianten, Gantt Duo und Team sowie Wochenagenda, Notizatelier und Fokus-Checkliste. Sie stehen getrennt von lokalen Vorlagen zur Verfügung und können nach dem Laden als eigene Variante gespeichert werden. Papier, Kopf, Leerfelder und Puffer sind weiß, die Schrift ist Lato; Hervorhebungen haben höchstens 12 % Akzentdeckkraft und kontrastreiche Texte.
+  * **Vorlagenkatalog als PDF:** Inhaltsverzeichnis und eine Sichtfensterseite je integrierter Vorlage zeigen das gewählte Jahr und den gewählten Dreimonatsausschnitt ohne Termine, Feiertage oder Ferien. Die Infobox überlagert die Vorschau; der Katalog ist kein druckfertiger Kalender. QR-Code und anklickbarer Link öffnen online dieselbe Vorlage und denselben Ausschnitt; dabei erzeugt die Anwendung regionale Feiertage und gegebenenfalls Ferien. Die QR-Codes entstehen lokal, aber die Links benötigen Internet und enthalten unverschlüsselte Einstellungen einschließlich Kalendername, keine persönlichen Termine.
   * Vorlagen werden unter dem Kalendernamen lokal im Browser (`localStorage`) gespeichert. Ältere Vorlagen erhalten nur für fehlende Maße 29,7 × 42 cm; vorhandene Maße, Feldnamen und eigene Termine bleiben erhalten. Ferien sind bei der Altvorlagen-Normalisierung deaktiviert.
   * Teilbare Links öffnen die Gestaltungseinstellungen für das aktuelle oder das folgende Jahr. Individuelle und importierte Termine werden nicht übertragen; Feiertage und, falls aktiviert, Ferien werden für das gewählte Jahr und die Region neu berechnet. Eigene Schriftdateien müssen erneut geladen werden.
   * Der optionale QR-Code erscheint in der Druckrollen-Vorschau und im Kalenderexport. Sein Abstand zum letzten Monat beträgt standardmäßig 40 mm; bei zu kleinem rechtem Nachlauf wird ein Hinweis angezeigt.
@@ -385,14 +386,14 @@ node --test tests/*.test.js
 # oder kurz:
 npm test
 
-# Nur für realPdfExport.test.js (benötigt jsPDF aus devDependencies):
+# Für realPdfExport.test.js und presetCatalogPdf.test.js (jsPDF aus devDependencies):
 npm install          # nur bei fehlendem jspdf aus devDependencies
 npm test             # einschließlich der echten PDF-Tests
 npm run print:proof  # A3-PDF und SVG-Druckproben
 ```
 
 > [!NOTE]
-> `realPdfExport.test.js` und die Druckprobenerzeugung laden jsPDF aus `node_modules/`. Die übrigen Unit-Tests benötigen keine installierten Pakete. Im Browser wird die bereits vorhandene jsPDF-Version lokal aus `js/vendor/` eingebunden, nicht über ein CDN.
+> `realPdfExport.test.js`, `presetCatalogPdf.test.js` und die Druckprobenerzeugung laden jsPDF aus `node_modules/`. Die übrigen Unit-Tests benötigen keine installierten Pakete. Im Browser wird die bereits vorhandene jsPDF-Version lokal aus `js/vendor/` eingebunden, nicht über ein CDN.
 
 **Neue Parameter (Phase 4.3):**
 

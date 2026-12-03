@@ -1478,6 +1478,30 @@
     });
 
     // 11. Export-Aktionen
+    document.getElementById('btn-export-preset-catalog').addEventListener('click', () => {
+      try {
+        const presets = window.CronoBuiltInPresets;
+        if (!Array.isArray(presets) || !presets.length) {
+          throw new Error('Der integrierte Vorlagenkatalog konnte nicht geladen werden.');
+        }
+        const catalog = presets.map(entry => ({
+          name: entry.name,
+          state: {
+            ...presetDefaults,
+            ...entry.state,
+            categoryColors: { ...defaultCategoryColors(), ...entry.state.categoryColors },
+            monthSeparators: {
+              single: { ...defaultMonthSeparators().single, ...entry.state.monthSeparators?.single },
+              double: { ...defaultMonthSeparators().double, ...entry.state.monthSeparators?.double },
+            },
+            holidays: [],
+          },
+        }));
+        window.CronoPDF.exportPresetCatalogPDF(catalog, state.year, state.currentMonthIndex);
+      } catch (error) {
+        alert(`Vorlagenkatalog konnte nicht erstellt werden: ${error.message}`);
+      }
+    });
     document.getElementById('btn-export-pdf').addEventListener('click', () => {
       try {
         window.CronoPDF.exportPlotterPDF(state);

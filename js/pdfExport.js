@@ -83,7 +83,7 @@ window.CronoPDF = (function() {
     doc.line(xMm, yMm + offMm, xMm, yMm + lenMm + offMm);
   }
 
-  function exportPlotterPDF(state) {
+  function exportPlotterPDF(state, preview) {
     if (!window.jspdf || !window.jspdf.jsPDF) {
       throw new Error('jsPDF-Bibliothek ist nicht geladen.');
     }
@@ -98,27 +98,34 @@ window.CronoPDF = (function() {
         !Number.isFinite(geo.hVisibleMm) || geo.hVisibleMm <= 0) {
       throw new Error('Die berechneten Rollenmaße sind ungültig.');
     }
-    const qrData = window.CronoGeometry.createQr(state, geo, window);
-    const monthsData = window.CronoHolidays.get14MonthsData(state.year, state.holidays, state);
+    const qrData = preview ? null : window.CronoGeometry.createQr(state, geo, window);
+    const monthsData = window.CronoHolidays.get14MonthsData(state.year, preview ? [] : state.holidays, state);
     if (!Array.isArray(monthsData) || monthsData.length !== 14) {
       throw new Error('Der Kalender konnte nicht vollständig mit 14 Monaten erzeugt werden.');
     }
 
     // PDF im exakten Rollenmaß (in mm)
-    const doc = new jsPDF({
+    const doc = preview ? preview.doc : new jsPDF({
       orientation: 'landscape',
       unit: 'mm',
       format: [geo.lTotalMm, geo.hVisibleMm],
       compress: true
     });
 
-    if (typeof doc.setProperties !== 'function') {
-      throw new Error('PDF-Metadaten können in dieser Exportumgebung nicht gesetzt werden.');
+    if (!preview) {
+      if (typeof doc.setProperties !== 'function') {
+        throw new Error('PDF-Metadaten können in dieser Exportumgebung nicht gesetzt werden.');
+      }
+      doc.setProperties(pdfProperties(state, geo));
+      assertPageSize(doc, geo.lTotalMm, geo.hVisibleMm);
     }
-    doc.setProperties(pdfProperties(state, geo));
-    assertPageSize(doc, geo.lTotalMm, geo.hVisibleMm);
 
-    const baseFont = window.CronoFonts.registerPdfFont(doc, design ? window.CronoDesigns.fontKey(state) : state.fontFamily);
+    const fontKey = design ? window.CronoDesigns.fontKey(state) : state.fontFamily;
+    let baseFont = preview && preview.fonts.get(fontKey);
+    if (!baseFont) {
+      baseFont = window.CronoFonts.registerPdfFont(doc, fontKey);
+      if (preview) preview.fonts.set(fontKey, baseFont);
+    }
 
     const paper = state.paperColor || '#ffffff';
     const gridRgb = hexToRgb(state.colorGrid, paper);
@@ -128,10 +135,11 @@ window.CronoPDF = (function() {
 
     // 1. Hintergrund für gesamtes Banner
     doc.setFillColor(paperRgb[0], paperRgb[1], paperRgb[2]);
-    doc.rect(0, 0, geo.lTotalMm, geo.hVisibleMm, 'F');
+    doc.rect(0, 0, preview ? geo.bVisibleMm : geo.lTotalMm, geo.hVisibleMm, 'F');
 
     // --- 2. VORLAUF (WICKEL-PUFFER LINKS) ---
-    const leadInMm = geo.leadInMm ?? geo.pufferLeftMm;
+    const leadInMm = preview ? 0 : (geo.leadInMm ?? geo.pufferLeftMm);
+    if (!preview) {
     doc.setFillColor(...(design ? paperRgb : [248, 250, 252]));
     doc.rect(0, 0, leadInMm, geo.hVisibleMm, 'F');
 
@@ -154,10 +162,15 @@ window.CronoPDF = (function() {
       doc.setFontSize(8);
       doc.text('WICKEL-PUFFER (MONTAGE)', leadInMm / 2, geo.hVisibleMm / 2, { align: 'center', angle: 90 });
     }
+    }
 
     // --- 3. 14 MONATE ZEICHNEN ---
-    monthsData.forEach((month, mIdx) => {
-      const monthLeftMm = leadInMm + (mIdx * geo.bMonthMm);
+    const firstMonth = preview ? state.currentMonthIndex : 0;
+    const visibleMonths = preview ? monthsData.slice(firstMonth, firstMonth + 3) : monthsData;
+    if (preview && visibleMonths.length !== 3) throw new Error('Der Dreimonatsausschnitt ist unvollständig.');
+    visibleMonths.forEach((month, offset) => {
+      const mIdx = firstMonth + offset;
+      const monthLeftMm = leadInMm + (offset * geo.bMonthMm);
       if (design) {
         window.CronoDesigns.drawPdf(doc, window.CronoDesigns.monthCommands(state, geo, month, mIdx, monthLeftMm), baseFont, paper);
         return;
@@ -321,10 +334,24 @@ window.CronoPDF = (function() {
       const color = hexToRgb(separator.colorMode === 'paper' ? paper : separator.color, paper);
       const topMm = separator.header ? 0 : geo.daysTopMm;
       doc.setFillColor(color[0], color[1], color[2]);
-      for (let i = 1; i < 14; i++) {
-        doc.rect(leadInMm + i * geo.bMonthMm - geo.separatorWidthMm / 2,
-          topMm, geo.separatorWidthMm, geo.hVisibleMm - topMm, 'F');
+      const count = visibleMonths.length;
+      for (let i = preview ? 0 : 1; i <= (preview ? count : count - 1); i++) {
+        const boundary = firstMonth + i;
+        if (boundary <= 0 || boundary >= 14) continue;
+        const center = leadInMm + i * geo.bMonthMm;
+        const left = preview ? Math.max(0, center - geo.separatorWidthMm / 2) : center - geo.separatorWidthMm / 2;
+        const right = preview ? Math.min(geo.bVisibleMm, center + geo.separatorWidthMm / 2) : center + geo.separatorWidthMm / 2;
+        doc.rect(left, topMm, right - left, geo.hVisibleMm - topMm, 'F');
       }
+    }
+
+    if (preview) {
+      if (state.designStyle !== 'zen') {
+        doc.setLineWidth(state.lineBorder);
+        doc.setDrawColor(...borderRgb);
+        doc.rect(0, 0, geo.bVisibleMm, geo.hVisibleMm, 'D');
+      }
+      return;
     }
 
     // --- 4. NACHLAUF (WICKEL-PUFFER RECHTS) ---
@@ -392,10 +419,177 @@ window.CronoPDF = (function() {
     }
   }
 
+  function exportPresetCatalogPDF(presets, year, monthIndex) {
+    if (!Array.isArray(presets) || !presets.length) {
+      throw new Error('Der integrierte Vorlagenkatalog ist nicht verfügbar oder leer.');
+    }
+    if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
+      throw new Error('Der Dreimonatsausschnitt ist ungültig.');
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF || typeof window.qrcode !== 'function' || !window.CronoShare) {
+      throw new Error('PDF-, QR-Code- oder Teilen-Funktion ist nicht verfügbar.');
+    }
+    const { jsPDF } = window.jspdf;
+    if (jsPDF.version && String(jsPDF.version) !== JSPDF_VERSION) {
+      throw new Error(`Die jsPDF-Version stimmt nicht mit der erwarteten Version überein (${JSPDF_VERSION}).`);
+    }
+    const entries = presets.map((entry, index) => {
+      if (!entry || typeof entry.name !== 'string' || !entry.name.trim() ||
+          !entry.state || typeof entry.state !== 'object') {
+        throw new Error(`Vorlage ${index + 1} ist ungültig.`);
+      }
+      const state = { ...entry.state, year, currentMonthIndex: monthIndex, holidays: [] };
+      if (!Number.isFinite(state.bVisible) || state.bVisible <= 0 ||
+          !Number.isFinite(state.hVisible) || state.hVisible <= 0) {
+        throw new Error(`Ungültige Sichtfenstermaße in Vorlage ${index + 1}.`);
+      }
+      const geo = window.CronoGeometry.calculate(state);
+      const url = window.CronoShare.createCurrentUrl(state, monthIndex);
+      const qr = window.qrcode(0, 'L');
+      try {
+        qr.addData(url);
+        qr.make();
+      } catch (error) {
+        throw new Error(`QR-Code für Vorlage ${index + 1} konnte nicht erstellt werden: ${error.message || error}`);
+      }
+      const count = qr.getModuleCount();
+      const qrSize = Math.max(42, (count + 8) * 0.35);
+      if (!Number.isInteger(count) || count <= 0 || !Number.isFinite(qrSize)) {
+        throw new Error(`QR-Code für Vorlage ${index + 1} ist ungültig.`);
+      }
+      const months = window.CronoHolidays.get14MonthsData(year, [], state);
+      if (!Array.isArray(months) || months.length !== 14 || !months[monthIndex] || !months[monthIndex + 2]) {
+        throw new Error(`Der Zeitraum für Vorlage ${index + 1} ist unvollständig.`);
+      }
+      return { name: entry.name, state, geo, url, qr, count, qrSize, months };
+    });
+
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [420, 297], compress: true });
+    if (typeof doc.setProperties !== 'function') throw new Error('PDF-Metadaten können nicht gesetzt werden.');
+    doc.setProperties({
+      title: `ChronoScroll Vorlagenkatalog ${year}`,
+      subject: 'Vorlagenvorschau, kein druckfertiger Kalender',
+      creator: 'ChronoScroll',
+      keywords: 'Vorlagenkatalog, Vorschau, ChronoScroll'
+    });
+    assertPageSize(doc, 420, 297);
+    const font = window.CronoFonts.registerPdfFont(doc, 'sans');
+    const fonts = new Map([['sans', font]]);
+    doc.setFont(font, 'normal');
+    doc.setFontSize(12);
+    const rows = entries.map((entry, index) => ({
+      entry,
+      index,
+      lines: doc.splitTextToSize(`${index + 1}. ${entry.name}`, 365)
+    }));
+    const pages = [[]];
+    let y = 41;
+    rows.forEach(row => {
+      const height = Math.max(8, row.lines.length * 6);
+      if (height > 241) throw new Error(`Der Name von Vorlage ${row.index + 1} ist für das Inhaltsverzeichnis zu lang.`);
+      if (y + height > 282) {
+        pages.push([]);
+        y = 41;
+      }
+      pages[pages.length - 1].push({ ...row, y });
+      y += height;
+    });
+    pages.forEach((page, pageIndex) => {
+      if (pageIndex) doc.addPage([420, 297], 'landscape');
+      assertPageSize(doc, 420, 297);
+      doc.setTextColor(15, 23, 42);
+      doc.setFont(font, 'bold');
+      doc.setFontSize(20);
+      doc.text('Vorlagenkatalog', 15, 20);
+      doc.setFont(font, 'normal');
+      doc.setFontSize(10);
+      doc.text('Neutrale Vorschauen – kein druckfertiger Kalender', 15, 28);
+      doc.setFontSize(12);
+      page.forEach(row => {
+        doc.text(row.lines, 15, row.y);
+        doc.text(String(pages.length + row.index + 1), 405, row.y, { align: 'right' });
+      });
+    });
+
+    entries.forEach((entry, index) => {
+      const { state, geo, qr, count, qrSize, url, months } = entry;
+      const width = geo.bVisibleMm;
+      const height = geo.hVisibleMm;
+      const boxWidth = Math.min(185, width - 10);
+      const textWidth = boxWidth - qrSize - 18;
+      if (textWidth < 45 || boxWidth <= 0 || !Number.isFinite(width) || !Number.isFinite(height)) {
+        throw new Error(`Infobox und lesbarer QR-Code passen nicht in das Sichtfenster von Vorlage ${index + 1}.`);
+      }
+      doc.setFont(font, 'bold');
+      doc.setFontSize(14);
+      const titleLines = doc.splitTextToSize(`${index + 1}. ${entry.name}`, textWidth);
+      const boxHeight = Math.max(qrSize + 18, 49 + titleLines.length * 6);
+      doc.setFont(font, 'normal');
+      doc.setFontSize(10);
+      const detailLines = [
+        `${months[monthIndex].label} – ${months[monthIndex + 2].label}`,
+        `Sichtfenster: ${formatMm(width)} × ${formatMm(height)} mm`,
+        'Vorlagenvorschau – kein Druckkalender',
+        'Ohne Termine, Feiertage und Ferien',
+        'Online: Feiertage, ggf. Ferien; Internet nötig',
+        'Vorlage online öffnen'
+      ];
+      if (boxHeight > height - 10 || qrSize / (count + 8) < 0.35 ||
+          detailLines.some(line => doc.getTextWidth(line) > textWidth)) {
+        throw new Error(`Infobox und lesbarer QR-Code passen nicht in das Sichtfenster von Vorlage ${index + 1}.`);
+      }
+      doc.addPage([width, height], width >= height ? 'landscape' : 'portrait');
+      assertPageSize(doc, width, height);
+      exportPlotterPDF(state, { doc, fonts });
+      const x = width - boxWidth - 5;
+      const top = height - boxHeight - 5;
+      const qrX = x + boxWidth - qrSize - 5;
+      const qrY = top + 5;
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.3);
+      doc.rect(x, top, boxWidth, boxHeight, 'FD');
+      doc.setTextColor(15, 23, 42);
+      doc.setFont(font, 'bold');
+      doc.setFontSize(14);
+      doc.text(titleLines, x + 5, top + 7);
+      const detailsY = top + 7 + titleLines.length * 6;
+      doc.setFont(font, 'normal');
+      doc.setFontSize(10);
+      doc.text(detailLines[0], x + 5, detailsY);
+      doc.text(detailLines[1], x + 5, detailsY + 5);
+      doc.text(detailLines[2], x + 5, detailsY + 10);
+      doc.text(detailLines[3], x + 5, detailsY + 15);
+      doc.text(detailLines[4], x + 5, detailsY + 20);
+      doc.setTextColor(29, 78, 216);
+      doc.text(detailLines[5], x + 5, detailsY + 26);
+      doc.link(x + 5, detailsY + 22, doc.getTextWidth(detailLines[5]), 5, { url });
+      doc.setFillColor(255, 255, 255);
+      doc.rect(qrX, qrY, qrSize, qrSize, 'F');
+      doc.setFillColor(0, 0, 0);
+      const moduleSize = qrSize / (count + 8);
+      for (let row = 0; row < count; row++) {
+        for (let col = 0; col < count;) {
+          if (!qr.isDark(row, col)) { col++; continue; }
+          const start = col++;
+          while (col < count && qr.isDark(row, col)) col++;
+          doc.rect(qrX + (start + 4) * moduleSize, qrY + (row + 4) * moduleSize,
+            (col - start) * moduleSize, moduleSize, 'F');
+        }
+      }
+      doc.setFont(font, 'normal');
+      doc.setTextColor(15, 23, 42);
+      doc.setFontSize(9);
+      doc.text('Scannen & online öffnen', qrX + qrSize / 2, qrY + qrSize + 5, { align: 'center' });
+    });
+    doc.save(`ChronoScroll-Vorlagenkatalog-${year}.pdf`);
+  }
+
   return {
     PDF_PRODUCER,
     RGB_EXPORT_DESCRIPTION,
     JSPDF_VERSION,
-    exportPlotterPDF
+    exportPlotterPDF,
+    exportPresetCatalogPDF
   };
 })();

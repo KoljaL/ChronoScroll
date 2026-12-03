@@ -63,6 +63,30 @@ test('current-year URL retains year and title even at the last supported year', 
   assert.throws(() => share.createNextYearUrl(original), /Folgejahr/);
 });
 
+test('catalog links restore the selected window without changing older links', () => {
+  for (const index of [0, 1, 11]) {
+    const original = { ...state(), year: 2034, currentMonthIndex: index };
+    const url = new URL(share.createCurrentUrl(original, index));
+    const restored = { ...state(), viewMode: 'banner', currentMonthIndex: 5 };
+    share.restore(url.search, restored);
+    assert.equal(restored.year, 2034);
+    assert.equal(restored.currentMonthIndex, index);
+    assert.equal(restored.viewMode, 'plate');
+    assert.equal(url.searchParams.get('mode'), 'calendar');
+  }
+  const restored = { ...state(), viewMode: 'banner', currentMonthIndex: 5 };
+  share.restore(new URL(share.createCurrentUrl(state())).search, restored);
+  assert.equal(restored.currentMonthIndex, 5);
+  assert.equal(restored.viewMode, 'banner');
+  for (const suffix of ['&month=-1', '&month=12', '&month=1.5', '&month=01', '&month=1&month=2']) {
+    const target = { ...state(), currentMonthIndex: 3 };
+    const before = structuredClone(target);
+    assert.match(share.restore(new URL(share.createCurrentUrl(state())).search + suffix, target), /Dreimonatsindex/);
+    assert.deepEqual(target, before);
+  }
+  assert.throws(() => share.createCurrentUrl(state(), 12), /Dreimonatsindex/);
+});
+
 test('transparent color settings survive a shared link', () => {
   const original = state();
   original.colorSundayBg = '#e11d481c';
