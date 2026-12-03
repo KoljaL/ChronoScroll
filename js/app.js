@@ -112,6 +112,7 @@
     scrollStartX: 0,
     scrollStartY: 0,
   };
+  const catalogDefaultState = JSON.parse(JSON.stringify(state));
   const presetDefaults = Object.fromEntries(Object.entries(state).filter(([key]) => ![
     'holidayFilter', 'holidaySearchQuery', 'viewMode', 'currentMonthIndex', 'zoom',
     'isDraggingViewport', 'dragStartX', 'isPanning', 'panStartX', 'panStartY',
@@ -1497,7 +1498,7 @@
             holidays: [],
           },
         }));
-        window.CronoPDF.exportPresetCatalogPDF(catalog, state.year, state.currentMonthIndex);
+        window.CronoPDF.exportPresetCatalogPDF(catalog, state.year, state.currentMonthIndex, catalogDefaultState);
       } catch (error) {
         alert(`Vorlagenkatalog konnte nicht erstellt werden: ${error.message}`);
       }

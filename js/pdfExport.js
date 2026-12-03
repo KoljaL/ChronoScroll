@@ -419,12 +419,66 @@ window.CronoPDF = (function() {
     }
   }
 
-  function exportPresetCatalogPDF(presets, year, monthIndex) {
+  function drawCatalogIllustration(doc, fonts, state) {
+    const geo = window.CronoGeometry.calculate(state);
+    const x = 235;
+    const y = 91;
+    const width = 143;
+    const scale = width / geo.bVisibleMm;
+    const height = geo.hVisibleMm * scale;
+    const slope = 0.045;
+    const tilt = width * slope;
+    const polygon = (points, fill) => {
+      doc.setFillColor(...fill);
+      doc.lines(points.slice(1).map((point, i) => [
+        point[0] - points[i][0], point[1] - points[i][1]
+      ]), points[0][0], points[0][1], [1, 1], 'FD', true);
+    };
+
+    doc.saveGraphicsState();
+    try {
+      doc.setLineWidth(0.35);
+      doc.setDrawColor(79, 74, 67);
+      polygon([[224, 199], [237, 199], [241, 207], [222, 207]], [70, 76, 80]);
+      polygon([[379, 206], [392, 206], [396, 214], [377, 214]], [70, 76, 80]);
+      polygon([[220, 90], [235, 91], [235, 91 + height], [220, 90 + height]], [224, 227, 226]);
+      polygon([[224, 90], [230, 90.5], [230, 90.5 + height], [224, 90 + height]], [246, 246, 242]);
+      polygon([[378, 91 + tilt], [393, 92 + tilt], [393, 92 + tilt + height], [378, 91 + tilt + height]], [220, 223, 222]);
+      polygon([[383, 91.5 + tilt], [389, 92 + tilt], [389, 92 + tilt + height], [383, 91.5 + tilt + height]], [245, 245, 241]);
+
+      doc.saveGraphicsState();
+      try {
+        const k = doc.internal.scaleFactor;
+        const pageHeight = doc.internal.pageSize.getHeight();
+        // jsPDF emits coordinates in points with the PDF origin at the bottom left.
+        doc.setCurrentTransformationMatrix(new doc.Matrix(
+          scale, -slope * scale, 0, scale, x * k, (pageHeight * (1 - scale) - y) * k
+        ));
+        doc.rect(0, 0, geo.bVisibleMm, geo.hVisibleMm, null);
+        doc.clip().discardPath();
+        exportPlotterPDF(state, { doc, fonts });
+      } finally {
+        doc.restoreGraphicsState();
+      }
+
+      polygon([[216, 79], [402, 87], [402, 91], [216, 83]], [196, 151, 105]);
+      polygon([[216, 83], [402, 91], [402, 99], [216, 91]], [164, 112, 67]);
+      polygon([[216, 91 + height], [402, 99 + height], [402, 103 + height], [216, 95 + height]], [196, 151, 105]);
+      polygon([[216, 95 + height], [402, 103 + height], [402, 111 + height], [216, 103 + height]], [164, 112, 67]);
+    } finally {
+      doc.restoreGraphicsState();
+    }
+  }
+
+  function exportPresetCatalogPDF(presets, year, monthIndex, defaultState) {
     if (!Array.isArray(presets) || !presets.length) {
       throw new Error('Der integrierte Vorlagenkatalog ist nicht verfügbar oder leer.');
     }
     if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
       throw new Error('Der Dreimonatsausschnitt ist ungültig.');
+    }
+    if (!defaultState || typeof defaultState !== 'object') {
+      throw new Error('Die Standard-Einstellungen für die Katalogillustration fehlen.');
     }
     if (!window.jspdf || !window.jspdf.jsPDF || typeof window.qrcode !== 'function' || !window.CronoShare) {
       throw new Error('PDF-, QR-Code- oder Teilen-Funktion ist nicht verfügbar.');
@@ -480,19 +534,24 @@ window.CronoPDF = (function() {
     const rows = entries.map((entry, index) => ({
       entry,
       index,
-      lines: doc.splitTextToSize(`${index + 1}. ${entry.name}`, 365)
+      lines: doc.splitTextToSize(`${index + 1}. ${entry.name}`, 160)
     }));
     const pages = [[]];
     let y = 41;
     rows.forEach(row => {
-      const height = Math.max(8, row.lines.length * 6);
-      if (height > 241) throw new Error(`Der Name von Vorlage ${row.index + 1} ist für das Inhaltsverzeichnis zu lang.`);
-      if (y + height > 282) {
-        pages.push([]);
-        y = 41;
+      let offset = 0;
+      while (offset < row.lines.length) {
+        const available = Math.floor((282 - y) / 6);
+        if (available < 1 || (offset === 0 && y + 8 > 282)) {
+          pages.push([]);
+          y = 41;
+          continue;
+        }
+        const lines = row.lines.slice(offset, offset + available);
+        pages[pages.length - 1].push({ ...row, lines, y, showPage: offset === 0 });
+        y += Math.max(8, lines.length * 6);
+        offset += lines.length;
       }
-      pages[pages.length - 1].push({ ...row, y });
-      y += height;
     });
     pages.forEach((page, pageIndex) => {
       if (pageIndex) doc.addPage([420, 297], 'landscape');
@@ -507,8 +566,13 @@ window.CronoPDF = (function() {
       doc.setFontSize(12);
       page.forEach(row => {
         doc.text(row.lines, 15, row.y);
-        doc.text(String(pages.length + row.index + 1), 405, row.y, { align: 'right' });
+        if (row.showPage) doc.text(String(pages.length + row.index + 1), 195, row.y, { align: 'right' });
       });
+      if (pageIndex === 0) {
+        drawCatalogIllustration(doc, fonts, {
+          ...defaultState, year, currentMonthIndex: monthIndex, holidays: [], showVacations: false
+        });
+      }
     });
 
     entries.forEach((entry, index) => {

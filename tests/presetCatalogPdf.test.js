@@ -9,14 +9,25 @@ const qrcode = require('../js/qrcode.js');
 const root = path.join(__dirname, '..');
 
 function setup(useRealQr = true, qrCount = 21) {
-  const calls = { pages: [], links: [], qr: [], months: [], text: [], rects: [], saved: false };
+  const calls = { pages: [], links: [], qr: [], months: [], text: [], rects: [], matrices: [], depths: [], saved: false };
   function Pdf(options) {
     const doc = new jsPDF(options);
     let lastRect;
+    let depth = 0;
+    const saveGraphicsState = doc.saveGraphicsState;
+    doc.saveGraphicsState = function() { depth++; return saveGraphicsState.call(this); };
+    const restoreGraphicsState = doc.restoreGraphicsState;
+    doc.restoreGraphicsState = function() { depth--; return restoreGraphicsState.call(this); };
+    const transform = doc.setCurrentTransformationMatrix;
+    doc.setCurrentTransformationMatrix = function(matrix) {
+      calls.matrices.push({ page: doc.getNumberOfPages(), depth, matrix: matrix.toString() });
+      return transform.call(this, matrix);
+    };
     const pageSize = () => [doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight()];
     calls.pages.push(pageSize());
     const addPage = doc.addPage;
     doc.addPage = function(...args) {
+      calls.depths.push(depth);
       const result = addPage.apply(this, args);
       calls.pages.push(pageSize());
       return result;
@@ -27,7 +38,8 @@ function setup(useRealQr = true, qrCount = 21) {
           (doc.getNumberOfPages() <= 2 && typeof value === 'string') ||
           (typeof value === 'string' && (value.includes('Vorlagen') || value.includes('Sichtfenster') ||
           value.includes('Online:') || value.includes('Scannen')))) {
-        calls.text.push({ page: doc.getNumberOfPages(), value, x, y, size: doc.getFontSize() });
+        const widths = (Array.isArray(value) ? value : [value]).map(line => doc.getTextWidth(line));
+        calls.text.push({ page: doc.getNumberOfPages(), value, x, y, size: doc.getFontSize(), widths });
       }
       return text.call(this, value, x, y, ...args);
     };
@@ -84,6 +96,7 @@ function setup(useRealQr = true, qrCount = 21) {
   designs.monthCommands = function(state, geo, month, index, left) {
     calls.months.push({ index, left, year: month.year, monthIndex: month.monthIndex,
       events: month.days.flatMap(day => day.events || []), holidays: state.holidays });
+    calls.months.at(-1).state = structuredClone(state);
     return monthCommands.apply(this, arguments);
   };
   return { window: context.window, calls };
@@ -93,20 +106,34 @@ test('real catalog contains each neutral viewport and matching vector QR link', 
   const { window, calls } = setup();
   const presets = window.CronoBuiltInPresets;
   const original = JSON.stringify(presets);
-  window.CronoPDF.exportPresetCatalogPDF(presets, 2031, 11);
+  const defaults = { ...presets[0].state, designStyle: 'classic', themeKey: null, headerHeightMm: 22,
+    holidays: [{ title: 'Privat' }], showVacations: true };
+  const defaultOriginal = JSON.stringify(defaults);
+  window.CronoPDF.exportPresetCatalogPDF(presets, 2031, 11, defaults);
   assert.equal(JSON.stringify(presets), original);
+  assert.equal(JSON.stringify(defaults), defaultOriginal);
   assert.ok(calls.saved);
   assert.match(calls.pdf.toString('latin1'), /\/Count 16\b/);
   assert.equal(calls.pages.length, presets.length + 1);
   for (const [width, height] of calls.pages) {
     assert.ok(Math.abs(width - 420) < 0.001 && Math.abs(height - 297) < 0.001);
   }
-  assert.equal(calls.months.length, presets.length * 3);
+  assert.equal(calls.months.length, (presets.length + 1) * 3);
+  const illustration = calls.months.slice(0, 3);
+  assert.deepEqual(illustration.map(m => [m.index, m.year, m.monthIndex]), [[11, 2031, 10], [12, 2031, 11], [13, 2032, 0]]);
+  assert.ok(illustration.every(m => m.state.designStyle === 'classic' && m.state.themeKey === null &&
+    m.events.length === 0 && m.holidays.length === 0 && m.state.showVacations === false));
+  assert.equal(calls.matrices.length, 1);
+  assert.equal(calls.matrices[0].page, 1);
+  assert.equal(calls.matrices[0].depth, 2);
+  const matrix = calls.matrices[0].matrix.split(' ').map(Number);
+  assert.ok(matrix[0] > 0 && matrix[0] < 1 && matrix[1] < 0 && matrix[2] === 0 && matrix[3] === matrix[0]);
+  assert.ok(calls.depths.every(depth => depth === 0));
   assert.equal(calls.links.length, presets.length);
   for (let i = 0; i < presets.length; i++) {
     assert.ok(calls.text.some(t => t.page === 1 && Array.isArray(t.value) && t.value.join(' ').includes(presets[i].name)));
     assert.ok(calls.text.some(t => t.page === 1 && t.value === String(i + 2)));
-    const months = calls.months.slice(i * 3, i * 3 + 3);
+    const months = calls.months.slice((i + 1) * 3, (i + 2) * 3);
     assert.deepEqual(months.map(m => [m.index, m.year, m.monthIndex]), [[11, 2031, 10], [12, 2031, 11], [13, 2032, 0]]);
     assert.deepEqual(months.map(m => Math.round(m.left)), [0, 140, 280]);
     assert.ok(months.every(m => m.events.length === 0 && m.holidays.length === 0));
@@ -149,7 +176,7 @@ test('catalog paginates its contents and rejects unplaceable codes without savin
   const { window, calls } = setup(false);
   const preset = window.CronoBuiltInPresets[0];
   const many = Array.from({ length: 35 }, (_, i) => ({ name: `Vorlage ${i + 1}`, state: preset.state }));
-  window.CronoPDF.exportPresetCatalogPDF(many, 2029, 0);
+  window.CronoPDF.exportPresetCatalogPDF(many, 2029, 0, preset.state);
   assert.equal(calls.pages.length, 37);
   assert.equal(calls.links[0].page, 3);
   for (let i = 0; i < many.length; i++) {
@@ -158,7 +185,7 @@ test('catalog paginates its contents and rejects unplaceable codes without savin
   }
   const second = setup(false, 177);
   const tiny = { ...second.window.CronoBuiltInPresets[0].state, bVisible: 15, hVisible: 10 };
-  assert.throws(() => second.window.CronoPDF.exportPresetCatalogPDF([{ name: 'Klein', state: tiny }], 2029, 0),
+  assert.throws(() => second.window.CronoPDF.exportPresetCatalogPDF([{ name: 'Klein', state: tiny }], 2029, 0, preset.state),
     /Sichtfenster|passt|Infobox/);
   assert.equal(second.calls.saved, false);
   assert.throws(() => second.window.CronoPDF.exportPresetCatalogPDF([], 2029, 0), /katalog/i);
@@ -167,7 +194,27 @@ test('catalog paginates its contents and rejects unplaceable codes without savin
 test('catalog page dimensions and orientation follow each viewport', () => {
   const { window, calls } = setup(false);
   const state = { ...window.CronoBuiltInPresets[0].state, bVisible: 30, hVisible: 40 };
-  window.CronoPDF.exportPresetCatalogPDF([{ name: 'Hochformat', state }], 2029, 1);
+  window.CronoPDF.exportPresetCatalogPDF([{ name: 'Hochformat', state }], 2029, 1, window.CronoBuiltInPresets[0].state);
   assert.ok(Math.abs(calls.pages[1][0] - 300) < 0.001);
   assert.ok(Math.abs(calls.pages[1][1] - 400) < 0.001);
+});
+
+test('long contents entries wrap within the text column and continue on later pages', () => {
+  const { window, calls } = setup(false);
+  const state = window.CronoBuiltInPresets[0].state;
+  const many = Array.from({ length: 28 }, (_, i) => ({
+    name: `Vorlage ${i + 1} ${'ausführlicher Name mit mehreren Wörtern '.repeat(3)}`, state
+  }));
+  window.CronoPDF.exportPresetCatalogPDF(many, 2029, 1, state);
+  const contentsPages = calls.pages.length - many.length;
+  assert.ok(contentsPages > 1);
+  const rows = calls.text.filter(t => t.page <= contentsPages && Array.isArray(t.value) && t.x === 15);
+  assert.ok(rows.some(t => t.value.length > 1));
+  assert.ok(rows.every(t => t.y >= 41 && t.y + t.value.length * 6 <= 282));
+  assert.ok(rows.every(t => t.widths.every(width => width <= 160 + 1e-8 && t.x + width < 195)));
+  const numberTexts = calls.text.filter(t => t.page <= contentsPages && t.x === 195);
+  assert.equal(numberTexts.length, many.length);
+  assert.deepEqual(numberTexts.map(t => Number(t.value)), many.map((_, i) => contentsPages + i + 1));
+  assert.equal(calls.links[0].page, contentsPages + 1);
+  assert.ok(calls.depths.every(depth => depth === 0));
 });
