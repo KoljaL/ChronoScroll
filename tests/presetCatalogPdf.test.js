@@ -37,7 +37,10 @@ function setup(useRealQr = true, qrCount = 21) {
       if (Array.isArray(value) ||
           (doc.getNumberOfPages() <= 2 && typeof value === 'string') ||
           (typeof value === 'string' && (value.includes('Vorlagen') || value.includes('Sichtfenster') ||
-          value.includes('Online:') || value.includes('Scannen')))) {
+          value.includes('Online:') || value.includes('Scannen') || value.includes('Ohne Termine') ||
+          / – .*20\d\d/.test(value) ||
+          /^(Darstellung|Theme|Tageslisten|Planungsspuren|Kopfzone|Kalenderwochen):/.test(value) ||
+          value === 'Vorlage online öffnen'))) {
         const widths = (Array.isArray(value) ? value : [value]).map(line => doc.getTextWidth(line));
         calls.text.push({ page: doc.getNumberOfPages(), value, x, y, size: doc.getFontSize(), widths });
       }
@@ -183,7 +186,23 @@ test('real catalog contains each neutral viewport and matching vector QR link', 
       rect.y >= white.y + 4 * moduleSize - 1e-8 &&
       rect.x + rect.width <= white.x + white.width - 4 * moduleSize + 1e-8 &&
       rect.y + rect.height <= white.y + white.height - 4 * moduleSize + 1e-8));
-    assert.ok(calls.text.some(t => t.page === i + 2 && t.value.includes('Online:') && t.size >= 10));
+    const boxTexts = calls.text.filter(t => t.page === i + 2 && typeof t.value === 'string' &&
+      t.x === link.box.x + 5 && t.y >= link.box.y && t.y <= link.box.y + link.box.height);
+    const textValues = boxTexts.map(t => t.value);
+    assert.ok(textValues.includes(`Tageslisten: ${presets[i].state.monthLayout === 'double' ? '2 Spalten' : '1 Spalte'} je Monat`));
+    assert.ok(textValues.includes(`Kalenderwochen: ${presets[i].state.showKW ? 'Ja' : 'Nein'}`));
+    assert.ok(textValues.includes(`Kopfzone: ${presets[i].state.headerHeightMm} mm`));
+    assert.ok(textValues.includes(`Theme: ${window.CronoThemes.themes[presets[i].state.themeKey].label}`));
+    assert.ok(textValues.some(value => value.startsWith('Darstellung: ')));
+    if (presets[i].state.designStyle === 'gantt' ||
+        (presets[i].state.designStyle === 'classic' && presets[i].state.subColumns > 1)) {
+      assert.ok(textValues.includes(`Planungsspuren: ${presets[i].state.subColumns}`));
+    } else {
+      assert.ok(!textValues.some(value => value.startsWith('Planungsspuren:')));
+    }
+    assert.ok(boxTexts.every(t => t.size >= 10 && t.x + t.widths[0] < white.x && t.y + 1 <= link.box.y + link.box.height));
+    assert.ok(!textValues.some(value => /Sichtfenster:|Vorlagenvorschau|Ohne Termine|Online:| – .*20\d\d/.test(value)));
+    assert.ok(textValues.includes('Vorlage online öffnen'));
     assert.ok(calls.text.some(t => t.page === i + 2 && t.value.includes('Scannen') && t.size >= 9));
   }
 });
@@ -211,10 +230,20 @@ test('catalog paginates its contents and rejects unplaceable codes without savin
   }
   const second = setup(false, 177);
   const tiny = { ...second.window.CronoBuiltInPresets[0].state, bVisible: 15, hVisible: 10 };
-  assert.throws(() => second.window.CronoPDF.exportPresetCatalogPDF([{ name: 'Klein', state: tiny }], 2029, 0, preset.state),
+  assert.throws(() => second.window.CronoPDF.exportPresetCatalogPDF([{ name: 'Kleine Vorlage '.repeat(20), state: tiny }], 2029, 0, preset.state),
     /Sichtfenster|passt|Infobox/);
   assert.equal(second.calls.saved, false);
   assert.throws(() => second.window.CronoPDF.exportPresetCatalogPDF([], 2029, 0), /katalog/i);
+});
+
+test('wrapped parameter labels keep the link inside the infobox', () => {
+  const { window, calls } = setup(false);
+  const state = window.CronoBuiltInPresets[0].state;
+  window.CronoThemes.themes[state.themeKey].label = 'Ein besonders ausführlicher Name für ein individuell gestaltetes Theme mit mehreren Zeilen';
+  window.CronoPDF.exportPresetCatalogPDF([{ name: 'Vorlage', state }], 2029, 1, state);
+  const link = calls.links[0];
+  assert.ok(link.y + link.height <= link.box.y + link.box.height);
+  assert.ok(calls.text.some(t => t.page === link.page && typeof t.value === 'string' && t.value.startsWith('Theme:')));
 });
 
 test('catalog page dimensions and orientation follow each viewport', () => {

@@ -541,11 +541,7 @@ window.CronoPDF = (function() {
       if (!Number.isInteger(count) || count <= 0 || !Number.isFinite(qrSize)) {
         throw new Error(`QR-Code für Vorlage ${index + 1} ist ungültig.`);
       }
-      const months = window.CronoHolidays.get14MonthsData(year, [], state);
-      if (!Array.isArray(months) || months.length !== 14 || !months[monthIndex] || !months[monthIndex + 2]) {
-        throw new Error(`Der Zeitraum für Vorlage ${index + 1} ist unvollständig.`);
-      }
-      return { name: entry.name, state, geo, url, qr, count, qrSize, months };
+      return { name: entry.name, state, geo, url, qr, count, qrSize };
     });
 
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [420, 297], compress: true });
@@ -606,7 +602,7 @@ window.CronoPDF = (function() {
     });
 
     entries.forEach((entry, index) => {
-      const { state, geo, qr, count, qrSize, url, months } = entry;
+      const { state, geo, qr, count, qrSize, url } = entry;
       const width = geo.bVisibleMm;
       const height = geo.hVisibleMm;
       const boxWidth = Math.min(185, width - 10);
@@ -617,19 +613,30 @@ window.CronoPDF = (function() {
       doc.setFont(font, 'bold');
       doc.setFontSize(14);
       const titleLines = doc.splitTextToSize(`${index + 1}. ${entry.name}`, textWidth);
-      const boxHeight = Math.max(qrSize + 18, 49 + titleLines.length * 6);
       doc.setFont(font, 'normal');
       doc.setFontSize(10);
-      const detailLines = [
-        `${months[monthIndex].label} – ${months[monthIndex + 2].label}`,
-        `Sichtfenster: ${formatMm(width)} × ${formatMm(height)} mm`,
-        'Vorlagenvorschau – kein Druckkalender',
-        'Ohne Termine, Feiertage und Ferien',
-        'Online: Feiertage, ggf. Ferien; Internet nötig',
-        'Vorlage online öffnen'
+      const styleNames = {
+        classic: 'Klassisch', midcentury: 'Mid-Century', bauhaus: 'Bauhaus',
+        gantt: 'Gantt', zen: 'Zen', kursbuch: 'Kursbuch',
+        wochenagenda: 'Wochenagenda', notizatelier: 'Notizatelier', fokus: 'Fokus-Checkliste'
+      };
+      const theme = window.CronoThemes && window.CronoThemes.themes[state.themeKey];
+      const details = [
+        `Darstellung: ${styleNames[state.designStyle] || state.designStyle}`,
+        `Theme: ${theme ? theme.label : 'Individuell'}`,
+        `Tageslisten: ${geo.dayColumns} ${geo.dayColumns === 1 ? 'Spalte' : 'Spalten'} je Monat`
       ];
+      if (state.designStyle === 'gantt' || (state.designStyle === 'classic' && geo.subColumns > 1)) {
+        details.push(`Planungsspuren: ${geo.subColumns}`);
+      }
+      details.push(`Kopfzone: ${formatMm(geo.headerHeightMm)} mm`,
+        `Kalenderwochen: ${state.showKW ? 'Ja' : 'Nein'}`);
+      const detailLines = details.flatMap(line => doc.splitTextToSize(line, textWidth));
+      const linkText = 'Vorlage online öffnen';
+      const boxHeight = Math.max(qrSize + 18, 20 + titleLines.length * 6 + detailLines.length * 5);
       if (boxHeight > height - 10 || qrSize / (count + 8) < 0.35 ||
-          detailLines.some(line => doc.getTextWidth(line) > textWidth)) {
+          detailLines.some(line => doc.getTextWidth(line) > textWidth) ||
+          doc.getTextWidth(linkText) > textWidth) {
         throw new Error(`Infobox und lesbarer QR-Code passen nicht in das Sichtfenster von Vorlage ${index + 1}.`);
       }
       doc.addPage([width, height], width >= height ? 'landscape' : 'portrait');
@@ -650,14 +657,11 @@ window.CronoPDF = (function() {
       const detailsY = top + 7 + titleLines.length * 6;
       doc.setFont(font, 'normal');
       doc.setFontSize(10);
-      doc.text(detailLines[0], x + 5, detailsY);
-      doc.text(detailLines[1], x + 5, detailsY + 5);
-      doc.text(detailLines[2], x + 5, detailsY + 10);
-      doc.text(detailLines[3], x + 5, detailsY + 15);
-      doc.text(detailLines[4], x + 5, detailsY + 20);
+      detailLines.forEach((line, i) => doc.text(line, x + 5, detailsY + i * 5));
+      const linkY = detailsY + detailLines.length * 5 + 1;
       doc.setTextColor(29, 78, 216);
-      doc.text(detailLines[5], x + 5, detailsY + 26);
-      doc.link(x + 5, detailsY + 22, doc.getTextWidth(detailLines[5]), 5, { url });
+      doc.text(linkText, x + 5, linkY);
+      doc.link(x + 5, linkY - 4, doc.getTextWidth(linkText), 5, { url });
       doc.setFillColor(255, 255, 255);
       doc.rect(qrX, qrY, qrSize, qrSize, 'F');
       doc.setFillColor(0, 0, 0);
