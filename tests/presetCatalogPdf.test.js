@@ -9,7 +9,7 @@ const qrcode = require('../js/qrcode.js');
 const root = path.join(__dirname, '..');
 
 function setup(useRealQr = true, qrCount = 21) {
-  const calls = { pages: [], links: [], qr: [], months: [], text: [], rects: [], matrices: [], depths: [], saved: false };
+  const calls = { pages: [], links: [], qr: [], months: [], text: [], rects: [], coverRects: [], matrices: [], depths: [], saved: false };
   function Pdf(options) {
     const doc = new jsPDF(options);
     let lastRect;
@@ -51,6 +51,9 @@ function setup(useRealQr = true, qrCount = 21) {
     const rect = doc.rect;
     doc.rect = function(x, y, width, height, style) {
       lastRect = { x, y, width, height, style };
+      if (doc.getNumberOfPages() === 1 && depth === 1) {
+        calls.coverRects.push({ x, y, width, height, style });
+      }
       if (calls.links.length && calls.links.at(-1).page === doc.getNumberOfPages()) {
         calls.rects.push({ page: doc.getNumberOfPages(), x, y, width, height, style });
       }
@@ -102,6 +105,22 @@ function setup(useRealQr = true, qrCount = 21) {
   return { window: context.window, calls };
 }
 
+function assertFrontalIllustration(calls, width, height) {
+  assert.equal(calls.matrices.length, 1);
+  assert.equal(calls.matrices[0].page, 1);
+  assert.equal(calls.matrices[0].depth, 2);
+  const [scale, b, c, verticalScale, tx, ty] = calls.matrices[0].matrix.split(' ').map(Number);
+  const k = 72 / 25.4;
+  const x = tx / k;
+  const y = 297 * (1 - scale) - ty / k;
+  assert.ok(scale > 0 && scale < 1 && b === 0 && c === 0 && verticalScale === scale);
+  assert.ok(x >= 225 && x + width * scale <= 393);
+  assert.ok(y >= 41 && y + height * scale <= 282);
+  assert.ok(calls.coverRects.length >= 162);
+  assert.ok(calls.coverRects.every(rect => rect.style === 'F' && rect.x >= 200 && rect.y >= 28 &&
+    rect.x + rect.width <= 420 && rect.y + rect.height <= 297));
+}
+
 test('real catalog contains each neutral viewport and matching vector QR link', () => {
   const { window, calls } = setup();
   const presets = window.CronoBuiltInPresets;
@@ -123,11 +142,8 @@ test('real catalog contains each neutral viewport and matching vector QR link', 
   assert.deepEqual(illustration.map(m => [m.index, m.year, m.monthIndex]), [[11, 2031, 10], [12, 2031, 11], [13, 2032, 0]]);
   assert.ok(illustration.every(m => m.state.designStyle === 'classic' && m.state.themeKey === null &&
     m.events.length === 0 && m.holidays.length === 0 && m.state.showVacations === false));
-  assert.equal(calls.matrices.length, 1);
-  assert.equal(calls.matrices[0].page, 1);
-  assert.equal(calls.matrices[0].depth, 2);
-  const matrix = calls.matrices[0].matrix.split(' ').map(Number);
-  assert.ok(matrix[0] > 0 && matrix[0] < 1 && matrix[1] < 0 && matrix[2] === 0 && matrix[3] === matrix[0]);
+  const geo = window.CronoGeometry.calculate(defaults);
+  assertFrontalIllustration(calls, geo.bVisibleMm, geo.hVisibleMm);
   assert.ok(calls.depths.every(depth => depth === 0));
   assert.equal(calls.links.length, presets.length);
   for (let i = 0; i < presets.length; i++) {
@@ -170,6 +186,16 @@ test('real catalog contains each neutral viewport and matching vector QR link', 
     assert.ok(calls.text.some(t => t.page === i + 2 && t.value.includes('Online:') && t.size >= 10));
     assert.ok(calls.text.some(t => t.page === i + 2 && t.value.includes('Scannen') && t.size >= 9));
   }
+});
+
+test('frontal illustration fits a tall default viewport without distortion', () => {
+  const { window, calls } = setup(false);
+  const state = window.CronoBuiltInPresets[0].state;
+  const defaults = { ...state, bVisible: 30, hVisible: 40 };
+  window.CronoPDF.exportPresetCatalogPDF([{ name: 'Vorlage', state }], 2029, 1, defaults);
+  const geo = window.CronoGeometry.calculate(defaults);
+  assertFrontalIllustration(calls, geo.bVisibleMm, geo.hVisibleMm);
+  assert.ok(calls.depths.every(depth => depth === 0));
 });
 
 test('catalog paginates its contents and rejects unplaceable codes without saving', () => {

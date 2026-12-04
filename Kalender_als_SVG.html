@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rollkalender – Modularer 2-SVG-Rahmen</title>
+  <style>
+    :root {
+      --wall-bg: #d9dad7;
+      --paper-bg: #f4f2ed;
+      --bar-height: 28px;
+      --roll-width: 30px;
+      --bar-overhang: 10px;
+      --ink: #222220;
+      --line: #9a9892;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 24px;
+      background: radial-gradient(circle at 30% 20%, #e4e5e2, var(--wall-bg));
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink);
+    }
+
+    /* Steuerleiste zum Testen verschiedener Inhalte */
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .controls button {
+      padding: 8px 14px;
+      border: 1px solid #b5b3ad;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .controls button:hover {
+      background: #f0efe9;
+    }
+
+    .controls button.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    /* Haupt-Container im Verhältnis 1.41 : 1 */
+    .scroll-frame {
+      width: min(100%, 960px);
+      aspect-ratio: 1.41 / 1;
+      display: grid;
+      grid-template-rows: var(--bar-height) 1fr var(--bar-height);
+      filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.22));
+    }
+
+    /* Horizontale Holzleisten (oben & unten) */
+    .wood-bar {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 3;
+    }
+
+    .wood-bar svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Untere Leiste: vertikal gespiegelt */
+    .wood-bar.bottom svg {
+      transform: scaleY(-1);
+    }
+
+    /* Mittlerer Bereich: Linke Rolle | Papier | Rechte Rolle */
+    .scroll-middle {
+      display: grid;
+      grid-template-columns: var(--roll-width) 1fr var(--roll-width);
+      padding: 0 var(--bar-overhang);
+      min-height: 0;
+    }
+
+    /* Vertikale Papierrollen (links & rechts) */
+    .paper-roll {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 2;
+      box-shadow: 0 0 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .paper-roll svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Rechte Rolle: horizontal gespiegelt */
+    .paper-roll.right svg {
+      transform: scaleX(-1);
+    }
+
+    /* Austauschbarer Papierbereich */
+    .paper-sheet {
+      background: var(--paper-bg);
+      position: relative;
+      z-index: 1;
+      padding: clamp(16px, 3.2%, 34px) clamp(20px, 4%, 44px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      /* Realistische Schatten von Holzleisten und Rollen */
+      box-shadow:
+        inset 0 10px 16px -8px rgba(0, 0, 0, 0.35),
+        inset 0 -8px 14px -8px rgba(0, 0, 0, 0.25),
+        inset 14px 0 18px -10px rgba(0, 0, 0, 0.32),
+        inset -14px 0 18px -10px rgba(0, 0, 0, 0.32);
+    }
+
+    /* Beispiel-Inhalte im Papierbereich */
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: clamp(10px, 2%, 20px);
+    }
+
+    .sheet-title {
+      font-size: clamp(18px, 2.8vw, 32px);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .sheet-year {
+      font-size: clamp(18px, 2.8vw, 32px);
+      font-weight: 400;
+      margin: 0;
+    }
+
+    .day-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .day-row {
+      display: flex;
+      align-items: baseline;
+      border-bottom: 1px solid var(--line);
+      font-size: clamp(8px, 1.05vw, 12px);
+      line-height: 1.25;
+      padding-bottom: 1px;
+    }
+
+    .day-num {
+      width: 1.8em;
+      text-align: right;
+      margin-right: 0.6em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .day-name {
+      width: 2.2em;
+      color: #4a4945;
+    }
+
+    .day-note {
+      color: #5c5a55;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Versteckte Definition der 2 symmetrischen Basis-SVGs -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <!-- 1. Horizontales SVG: Holzleiste mit Lichtkante und Maserung -->
+      <symbol id="svg-wood-bar" viewBox="0 0 1000 40" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="woodGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#c99e67" />
+            <stop offset="12%" stop-color="#b98950" />
+            <stop offset="85%" stop-color="#a6763f" />
+            <stop offset="100%" stop-color="#7c5326" />
+          </linearGradient>
+        </defs>
+        <!-- Grundkörper -->
+        <rect x="0" y="0" width="1000" height="40" rx="2" fill="url(#woodGrad)" />
+        <!-- Dezente horizontale Holzmaserung -->
+        <path d="M0 9 Q 250 6, 500 10 T 1000 8" fill="none" stroke="#8f6231" stroke-width="1.2" opacity="0.35" />
+        <path d="M0 19 Q 320 23, 640 18 T 1000 21" fill="none" stroke="#8f6231" stroke-width="1.5" opacity="0.28" />
+        <path d="M0 30 Q 200 27, 520 31 T 1000 29" fill="none" stroke="#784f23" stroke-width="1.1" opacity="0.32" />
+        <!-- Lichtreflex oben -->
+        <line x1="2" y1="1.5" x2="998" y2="1.5" stroke="#e2be8d" stroke-width="1.5" opacity="0.65" />
+      </symbol>
+
+      <!-- 2. Vertikales SVG: Papierrolle inkl. oberer/unterer Achsen-Aufnahme -->
+      <symbol id="svg-paper-roll" viewBox="0 0 40 600" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="rollGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#b8b6b0" />
+            <stop offset="22%" stop-color="#e8e6e0" />
+            <stop offset="48%" stop-color="#faf9f6" />
+            <stop offset="78%" stop-color="#dfddd7" />
+            <stop offset="100%" stop-color="#9e9c96" />
+          </linearGradient>
+        </defs>
+        <!-- Dunkle Achse / Schattenaufnahme oben und unten -->
+        <rect x="6" y="0" width="28" height="600" fill="#231f1c" />
+        <!-- Aufgerolltes Papier -->
+        <rect x="0" y="10" width="40" height="580" rx="3" fill="url(#rollGrad)" />
+        <!-- Feine Innenkante der Papierwickel -->
+        <line x1="36.5" y1="10" x2="36.5" y2="590" stroke="#7d7b75" stroke-width="1" opacity="0.6" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- Umschalter zum Testen austauschbarer statischer Inhalte -->
+  <div class="controls" role="group" aria-label="Blattinhalt wählen">
+    <button type="button" class="active" data-view="januar">Klar Einspaltig (Januar)</button>
+    <button type="button" data-view="projekt">Projektplan Q1</button>
+    <button type="button" data-view="leer">Blanko-Linienblatt</button>
+  </div>
+
+  <!-- Der eigentliche Rollkalender-Rahmen -->
+  <div class="scroll-frame">
+    <!-- Obere Holzleiste -->
+    <div class="wood-bar top">
+      <svg><use href="#svg-wood-bar" /></svg>
+    </div>
+
+    <!-- Mittelteil: Linke Rolle | Austauschbarer Inhalt | Rechte Rolle -->
+    <div class="scroll-middle">
+      <div class="paper-roll left">
+        <svg><use href="#svg-paper-roll" /></svg>
+      </div>
+
+      <main class="paper-sheet" id="paper-content">
+        <!-- Inhalt wird per JS gewechselt oder statisch direkt hier abgelegt -->
+      </main>
+
+      <div class="paper-roll right">
+        <svg><use href="#svg-paper-roll" /></svg>
+      </div>
+    </div>
+
+    <!-- Untere Holzleiste (gespiegelt) -->
+    <div class="wood-bar bottom">
+      <svg><use href="#svg-wood-bar" /></svg>
+    </div>
+  </div>
+
+  <script>
+    const weekdays = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+
+    function buildRows(notes = {}) {
+      let html = "";
+      for (let day = 1; day <= 31; day++) {
+        const date = new Date(2027, 0, day);
+        const wd = weekdays[date.getDay()];
+        const note = notes[day] ? `<span class="day-note">${notes[day]}</span>` : "";
+        html += `
+          <div class="day-row">
+            <span class="day-num">${day}</span>
+            <span class="day-name">${wd}</span>
+            ${note}
+          </div>`;
+      }
+      return html;
+    }
+
+    const views = {
+      januar: `
+        <div class="sheet-header">
+          <h1 class="sheet-title">Klar Einspaltig</h1>
+          <span class="sheet-year">2027</span>
+        </div>
+        <div class="day-list">${buildRows()}</div>
+      `,
+      projekt: `
+        <div class="sheet-header">
+          <h1 class="sheet-title">Werkstatt &amp; Meilensteine</h1>
+          <span class="sheet-year">2027</span>
+        </div>
+        <div class="day-list">${buildRows({
+          4: "Rahmenzuschnitt Eiche & Rolle prüfen",
+          11: "Plotter-PDF Export testen",
+          19: "Endmontage & Wandaufhängung",
+          27: "Release v1.0"
+        })}</div>
+      `,
+      leer: `
+        <div class="sheet-header">
+          <h1 class="sheet-title">Notizen</h1>
+          <span class="sheet-year">2027</span>
+        </div>
+        <div class="day-list">${Array.from({ length: 31 }, () => `<div class="day-row">&nbsp;</div>`).join("")}</div>
+      `
+    };
+
+    const container = document.getElementById("paper-content");
+    const buttons = document.querySelectorAll(".controls button");
+
+    function setView(key) {
+      container.innerHTML = views[key];
+      buttons.forEach((btn) => btn.classList.toggle("active", btn.dataset.view === key));
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => setView(btn.dataset.view));
+    });
+
+    setView("januar");
+  </script>
+</body>
+</html>
