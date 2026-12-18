@@ -278,7 +278,7 @@ test('transparent event colors and moon phases reach PDF and SVG', () => {
   assert.ok(!svg.includes('<circle'));
 });
 
-test('classic PDF and SVG place weeks on either side without moving an event when the moon is toggled', () => {
+test('classic legacy PDF and SVG move event text left when moon phases are disabled', () => {
   const months = createMonths();
   Object.assign(months[0].days[0], {
     isoWeek: 9, moonPhase: { type: 'new' },
@@ -295,9 +295,9 @@ test('classic PDF and SVG place weeks on either side without moving an event whe
     }
     setProperties() {} setFillColor() {} rect() {} line() {} setLineWidth() {}
     setDrawColor() {} setTextColor() {} setFont() {} setFontSize() {} setLineDashPattern() {}
-    circle(x, y, radius) { this.circles.push({ x, radius }); }
+    circle(x, y, radius) { this.circles.push({ x, y, radius }); }
     getTextWidth(text) { return String(text).length; }
-    text(value, x, y, options) { this.texts.push({ value, x, options }); }
+    text(value, x, y, options) { this.texts.push({ value, x, y, options }); }
     save() {}
   }
   const context = {
@@ -312,8 +312,8 @@ test('classic PDF and SVG place weeks on either side without moving an event whe
     vm.runInContext(fs.readFileSync(path.join(root, 'js', file), 'utf8'), context);
   }
   for (const monthLayout of ['single', 'double']) {
-    const render = (calendarWeekPosition, showMoon) => {
-      const current = { ...createState(monthLayout), qrEnabled: false, showKW: true, showMoon, calendarWeekPosition };
+    const render = (calendarWeekPosition, showMoon, dayContentAlignment = 'center') => {
+      const current = { ...createState(monthLayout), qrEnabled: false, showKW: true, showMoon, calendarWeekPosition, dayContentAlignment };
       context.window.CronoPDF.exportPlotterPDF(current);
       const result = { week: doc.texts.find(t => t.value === 'KW 9'),
         event: doc.texts.find(t => t.value.startsWith('Feiertag')), moon: doc.circles[0] };
@@ -325,17 +325,27 @@ test('classic PDF and SVG place weeks on either side without moving an event whe
     const right = render('right', true);
     const noMoon = render('right', false);
     assert.ok(right.week.x > left.week.x);
-    assert.equal(right.event.x, noMoon.event.x);
+    assert.ok(noMoon.event.x < right.event.x);
+    assert.equal(noMoon.event.options.align, 'left');
     assert.ok(right.moon.x + right.moon.radius < right.event.x);
     assert.match(left.svg, /class="kw-text">KW 9/);
     assert.match(right.svg, /text-anchor="end" class="kw-text">KW 9/);
-    const eventAnchor = output => {
-      const match = output.match(/<svg x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]*><text x="[\d.]+"[^>]*class="holiday-text">/);
+    const eventAnchor = (output, compact) => {
+      const match = output.match(/<svg x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]*><text x="[\d.]+"[^>]*class="holiday-text"([^>]*)>/);
       assert.ok(match);
-      return Number(match[1]) + Number(match[2]);
+      if (compact) assert.match(match[3], /text-anchor:start/);
+      return Number(match[1]) + (compact ? 0 : Number(match[2]));
     };
-    assert.ok(nearlyEqual(eventAnchor(right.svg), eventAnchor(noMoon.svg)));
+    assert.ok(eventAnchor(noMoon.svg, true) < eventAnchor(right.svg, false));
     assert.match(right.svg, /Feiertag &amp; Termin/);
+    const top = render('right', true, 'top');
+    const bottom = render('right', true, 'bottom');
+    assert.ok(top.event.y < right.event.y && right.event.y < bottom.event.y);
+    assert.ok(nearlyEqual(top.moon.y - right.moon.y, top.event.y - right.event.y));
+    assert.ok(nearlyEqual(bottom.week.y - right.week.y, bottom.event.y - right.event.y));
+    const svgDayY = output => Number(output.match(/<text x="[^"]+" y="([^"]+)" class="day-text">01 Mo<\/text>/)[1]);
+    assert.ok(svgDayY(top.svg) < svgDayY(right.svg));
+    assert.ok(svgDayY(bottom.svg) > svgDayY(right.svg));
   }
 });
 

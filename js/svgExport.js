@@ -126,7 +126,13 @@ window.CronoVector = (function() {
 
           // Text Tag
           const tCls = (day.isSunday || day.isSaturday) ? 'wk-text' : 'day-text';
-          const textY = rowTopMm + (geo.hDayMm / 2) + 0.9;
+          const contentHeightMm = Math.max(2.6, 2.1,
+            state.showKW && day.isoWeek ? 2 * (state.calendarWeekTextSize || 1) : 0);
+          const contentOffset = state.dayContentAlignment && state.dayContentAlignment !== 'center'
+            ? window.CronoDesigns.dayContentOffset(
+            rowTopMm + (geo.hDayMm - contentHeightMm) / 2, rowTopMm + (geo.hDayMm + contentHeightMm) / 2,
+            rowTopMm, geo.hDayMm, state.dayContentAlignment) : 0;
+          const textY = rowTopMm + (geo.hDayMm / 2) + 0.9 + contentOffset;
           svg.push(`  <text x="${cellLeftMm + 2.5}" y="${textY}" class="${tCls}">${String(day.dayNum).padStart(2,'0')} ${day.dayName}</text>`);
 
           let leftOffsetMm = 13;
@@ -156,7 +162,7 @@ window.CronoVector = (function() {
             const radius = Math.min(1.2, geo.hDayMm * 0.2);
             const moonX = cellLeftMm + leftOffsetMm + radius;
             svg.push(...window.CronoDesigns.svgCommands(window.CronoDesigns.moonCommands(
-              day.moonPhase.type, moonX, rowTopMm + geo.hDayMm / 2,
+              day.moonPhase.type, moonX, rowTopMm + geo.hDayMm / 2 + contentOffset,
               radius, state.moonOpacity, background, state.paperColor), designFont ? designFont.family : 'sans-serif'));
             leftOffsetMm += 2 * radius + 1;
           }
@@ -165,8 +171,10 @@ window.CronoVector = (function() {
             const width = dayColumnWidthMm - rightOffsetMm - leftOffsetMm - 1;
             const title = fitText(day.holiday.title, width, value => measure(value, 2.1, false));
             if (title) {
-              const x = cellLeftMm + dayColumnWidthMm - rightOffsetMm;
-              svg.push(`  <svg x="${x - width}" y="${rowTopMm}" width="${width}" height="${geo.hDayMm}" overflow="hidden"><text x="${width}" y="${textY - rowTopMm}" class="holiday-text">${escapeText(title)}</text></svg>`);
+              const compact = (state.designStyle ?? 'classic') === 'classic' && !state.showMoon;
+              const x = compact ? cellLeftMm + leftOffsetMm + 1 : cellLeftMm + dayColumnWidthMm - rightOffsetMm - width;
+              const anchor = compact ? ' style="text-anchor:start"' : '';
+              svg.push(`  <svg x="${x}" y="${rowTopMm}" width="${width}" height="${geo.hDayMm}" overflow="hidden"><text x="${compact ? 0 : width}" y="${textY - rowTopMm}" class="holiday-text"${anchor}>${escapeText(title)}</text></svg>`);
             }
           }
         }

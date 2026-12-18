@@ -81,6 +81,15 @@ window.CronoDesigns = (function() {
     return characters.slice(0, lo).join('').trimEnd() + '…';
   }
 
+  function dayContentOffset(top, bottom, rowTop, rowHeight, alignment) {
+    if (alignment !== 'top' && alignment !== 'bottom') return 0;
+    const padding = Math.min(0.5, rowHeight * 0.05);
+    const min = rowTop + padding - top;
+    const max = rowTop + rowHeight - padding - bottom;
+    if (min > max) return 0;
+    return alignment === 'top' ? min : max;
+  }
+
   function monthCommands(state, geo, month, index, left) {
     if (printLayout(state)) return printMonthCommands(state, geo, month, index, left);
     const commands = [];
@@ -389,6 +398,7 @@ window.CronoDesigns = (function() {
         { dash: style === 'zen', role: 'day-line' });
       if (isWeekStart) line(dateX, y, cx + listWidth, y,
         Math.max(0.25, state.lineGrid ?? 0.15), { role: 'week-boundary' });
+      const contentStart = commands.length;
       const label = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
       if (style === 'kursbuch') {
         const ordinal = Math.floor((Date.UTC(month.year, Number(month.monthNumber) - 1, day.dayNum) - Date.UTC(month.year, 0, 1)) / 86400000) + 1;
@@ -426,9 +436,12 @@ window.CronoDesigns = (function() {
         line(detailStart, y + h - 1.5, cx + listWidth - 2, y + h - 1.5, state.lineGrid, { role: 'writing' });
       }
       if (!lanes) {
-        detailStart = Math.max(detailStart, occupiedEnd + 4);
+        detailStart = style === 'classic' && !state.showMoon
+          ? occupiedEnd + 1
+          : Math.max(detailStart, occupiedEnd + 4);
         if (state.showMoon && day.moonPhase && detailStart <= detailEnd) {
-          commands.push(...moonCommands(day.moonPhase.type, detailStart - 2.2, cy, 1.2, state.moonOpacity, background, state.paperColor));
+          commands.push(...moonCommands(day.moonPhase.type, detailStart - 2.2, cy, 1.2, state.moonOpacity, background, state.paperColor)
+            .map(command => ({ ...command, role: 'moon' })));
         }
       }
       if (hasEvent) {
@@ -436,6 +449,23 @@ window.CronoDesigns = (function() {
         text(eventTitle, lanes ? cx + 2 : detailStart, lanes ? y + h * 0.78 : cy,
           detailSize, lanes ? gutter - 4 : detailEnd - detailStart,
           { role: 'event', textColor: contrastText(bg, day.holiday.textColor || state.colorText) });
+      }
+      if (style === 'classic' && state.dayContentAlignment && state.dayContentAlignment !== 'center') {
+        const content = commands.slice(contentStart).filter(command =>
+          ['day', 'week', 'event', 'moon'].includes(command.role));
+        const bounds = content.map(command => {
+          if (command.type === 'text') return [command.y - command.bounds.ascent, command.y + command.bounds.descent];
+          if (command.type === 'circle') return [command.y - command.r, command.y + command.r];
+          return [Math.min(command.y1, command.y2), Math.max(command.y1, command.y2)];
+        });
+        if (bounds.length) {
+          const offset = dayContentOffset(Math.min(...bounds.map(bound => bound[0])),
+            Math.max(...bounds.map(bound => bound[1])), y, h, state.dayContentAlignment);
+          content.forEach(command => {
+            if (command.type === 'line') { command.y1 += offset; command.y2 += offset; }
+            else command.y += offset;
+          });
+        }
       }
       if (!lanes && style !== 'fokus' && !hasEvent) {
         for (let n = 1; n <= (state.guideLinesCount ?? 0); n++) {
@@ -578,5 +608,5 @@ window.CronoDesigns = (function() {
     });
   }
 
-  return { styles, modes, printLayout, active, fontKey, monthCommands, bufferCommands, moonCommands, drawCanvas, drawPdf, svgCommands };
+  return { styles, modes, printLayout, active, fontKey, monthCommands, bufferCommands, moonCommands, dayContentOffset, drawCanvas, drawPdf, svgCommands };
 })();

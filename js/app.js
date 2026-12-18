@@ -74,6 +74,7 @@
     calendarWeekTextColor: '#64748b',
     calendarWeekTextSize: 1.0,
     calendarWeekPosition: 'auto',
+    dayContentAlignment: 'center',
     moonOpacity: 0.89,
 
     fontFamily: 'sans',
@@ -547,6 +548,7 @@
     setColor('input-calendar-week-text-color', state.calendarWeekTextColor);
     setVal('input-calendar-week-text-size', state.calendarWeekTextSize);
     setVal('select-calendar-week-position', state.calendarWeekPosition ?? 'auto');
+    setVal('select-day-content-alignment', state.dayContentAlignment ?? 'center');
     setVal('input-moon-opacity', state.moonOpacity);
 
     // Stil
@@ -607,6 +609,7 @@
     setDisabled('input-calendar-week-text-color', !state.showKW);
     setDisabled('input-calendar-week-text-size', !state.showKW);
     setDisabled('select-calendar-week-position', !state.showKW || state.designStyle === 'wochenagenda');
+    setDisabled('select-day-content-alignment', state.designStyle !== 'classic');
     setDisabled('input-moon-opacity', !state.showMoon);
     const dedicated = ['wochenagenda', 'notizatelier', 'fokus'].includes(state.designStyle);
     setDisabled('select-month-layout', dedicated || (state.designStyle === 'gantt' && state.headerHeightMm != null));
@@ -834,6 +837,7 @@
     );
     Object.assign(state, normalizePhase3Settings(preset));
     state.headerHeightMm = preset.headerHeightMm ?? null;
+    state.dayContentAlignment = preset.dayContentAlignment ?? 'center';
     state.categoryColors = { ...defaultCategoryColors(), ...preset.categoryColors };
     if (!Array.isArray(preset.holidays)) loadDefaultHolidays();
     if (!state.showVacations) {
@@ -1148,6 +1152,11 @@
     const weekPosition = document.getElementById('select-calendar-week-position');
     if (weekPosition) weekPosition.addEventListener('change', (e) => {
       state.calendarWeekPosition = e.target.value;
+      renderPreview();
+    });
+    const dayContentAlignment = document.getElementById('select-day-content-alignment');
+    if (dayContentAlignment) dayContentAlignment.addEventListener('change', (e) => {
+      state.dayContentAlignment = e.target.value;
       renderPreview();
     });
     document.getElementById('checkbox-show-moon').addEventListener('change', (e) => {

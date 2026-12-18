@@ -250,7 +250,13 @@ window.CronoCanvas = (function() {
         ctx.textBaseline = 'middle';
 
         const paddingLeft = 6 * state.zoom;
-        const textY = rowTopPx + dayHeightPx / 2;
+        const contentHeight = Math.max(10 * state.fontDayScale, 8.5,
+          state.showKW && day.isoWeek ? 7.5 * (state.calendarWeekTextSize || 1) : 0) * state.zoom;
+        const contentOffset = state.dayContentAlignment && state.dayContentAlignment !== 'center'
+          ? window.CronoDesigns.dayContentOffset(
+          rowTopPx + (dayHeightPx - contentHeight) / 2, rowTopPx + (dayHeightPx + contentHeight) / 2,
+          rowTopPx, dayHeightPx, state.dayContentAlignment) : 0;
+        const textY = rowTopPx + dayHeightPx / 2 + contentOffset;
         const dateStr = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
         ctx.fillText(dateStr, cellLeftPx + paddingLeft, textY);
 
@@ -294,13 +300,15 @@ window.CronoCanvas = (function() {
         if (day.holiday && day.holiday.title) {
           ctx.save();
           ctx.font = `italic ${8.5 * state.zoom}px ${baseFont}`;
-          ctx.textAlign = 'right';
+          const compact = (state.designStyle ?? 'classic') === 'classic' && !state.showMoon;
+          ctx.textAlign = compact ? 'left' : 'right';
           ctx.fillStyle = day.holiday.textColor || '#1e293b';
 
           const maxTitleWidth = dayColumnWidthPx - rightOffsetPx - leftOffsetPx - 4 * state.zoom;
           if (maxTitleWidth > 15 * state.zoom) {
             const safeTitle = truncateTextToFit(ctx, day.holiday.title, maxTitleWidth);
-            if (safeTitle) ctx.fillText(safeTitle, cellLeftPx + dayColumnWidthPx - rightOffsetPx, textY);
+            if (safeTitle) ctx.fillText(safeTitle, compact ? cellLeftPx + leftOffsetPx + 4 * state.zoom
+              : cellLeftPx + dayColumnWidthPx - rightOffsetPx, textY);
           }
           ctx.restore();
         }

@@ -92,7 +92,7 @@ test('header controls, separator settings and next-year links update correctly',
   });
   const storage = {
     cronoscroll_v2_presets: JSON.stringify({ old: {
-      monthLayout: 'single', hVisible: 32, bVisible: 50, showVacations: true,
+      monthLayout: 'single', hVisible: 32, bVisible: 50, showVacations: true, dayContentAlignment: null,
       colorHeaderText: '#123456',
       holidays: [
         { id: 'keep', title: 'Privat', start: '2027-01-01', end: '2027-01-01', type: 'custom', color: '#123456' },
@@ -301,7 +301,11 @@ test('header controls, separator settings and next-year links update correctly',
   change('select-design-style', 'classic');
   assert.equal(get('select-sub-columns').disabled, false);
   assert.equal(get('select-calendar-week-position').disabled, false);
+  assert.equal(get('select-day-content-alignment').disabled, false);
+  change('select-day-content-alignment', 'top');
+  assert.equal(latestState.dayContentAlignment, 'top');
   change('select-design-style', 'zen');
+  assert.equal(get('select-day-content-alignment').disabled, true);
   assert.equal(storage.cronoscroll_design_style, 'zen');
   const zenCard = get('design-options').children.find(button => button.getAttribute('data-design-style') === 'zen');
   assert.equal(zenCard.getAttribute('aria-pressed'), 'true');
@@ -386,6 +390,7 @@ test('header controls, separator settings and next-year links update correctly',
   assert.equal(latestState.calendarWeekTextColor, '#64748b');
   assert.equal(latestState.calendarWeekTextSize, 1);
   assert.equal(latestState.calendarWeekPosition, 'auto');
+  assert.equal(latestState.dayContentAlignment, 'center');
   assert.equal(latestState.moonOpacity, 0.89);
   assert.ok(latestState.holidays.some(event => event.id === 'keep'));
   assert.ok(!latestState.holidays.some(event => event.id === 'vac'));
@@ -404,6 +409,7 @@ test('header controls, separator settings and next-year links update correctly',
   assert.equal(latestState.calendarWeekTextColor, '#fedcba');
   assert.equal(latestState.calendarWeekTextSize, 2);
   assert.equal(latestState.calendarWeekPosition, 'right');
+  assert.equal(latestState.dayContentAlignment, 'top');
   assert.equal(latestState.moonOpacity, 0.2);
   assert.equal(latestState.designStyle, 'zen');
   assert.equal(latestState.themeKey, 'wood');

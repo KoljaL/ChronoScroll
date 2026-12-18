@@ -60,7 +60,8 @@ Diese Einstellungen beeinflussen die Darstellung der Tageszeilen und Monatsköpf
 | [ ] | Schreiblinien pro Tag einstellen | Nein | Ja | Keine bis drei Hilfslinien; auch in PDF und SVG. |
 | [ ] | Stil der Schreiblinien wählen | Nein | Teilw. | Gestrichelt, gepunktet oder durchgezogen in der Vorschau; PDF zeichnet durchgezogene, SVG gestrichelte Linien unabhängig von der Auswahl. |
 | [ ] | Kalenderwochen ein- und ausblenden | Nein | Ja | ISO-8601-Kalenderwochen an Montagen, links oder rechts wählbar; Wochenagenda mit unveränderter Wochenklammer. Auch in PDF und SVG. |
-| [ ] | Mondphasen ein- und ausblenden | Nein | Teilw. | Piktogramme in Vorschau und Export, soweit im Layout Platz vorhanden ist; vor Termintexten ohne Verschiebung ihres Ankers. |
+| [ ] | Mondphasen ein- und ausblenden | Nein | Teilw. | Piktogramme in Vorschau und Export, soweit im Layout Platz vorhanden ist; im klassischen Design rücken Termintexte bei ausgeschalteten Mondphasen nach links. |
+| [ ] | Tagesinhalt vertikal ausrichten | Nein | Ja | Im klassischen Design oben, mittig oder unten; gemeinsam für alle Einträge und beide Tageslistenlayouts. |
 | [ ] | Schnitt- und Passermarken ein- und ausblenden | Nein | Teilw. | In Vorschau und PDF gezeichnet; SVG enthält keine entsprechenden Marken. Am Seitenrand gezeichnete Teile können abgeschnitten werden. |
 | [ ] | Textstil der Monatsköpfe wählen | Nein | Teilw. | Großbuchstaben, gemischt oder nummeriert in Vorschau und PDF; SVG verwendet immer Großbuchstaben. |
 | [ ] | Monatsköpfe ausrichten | Nein | Ja | Zentriert oder linksbündig; auch in PDF und SVG. |

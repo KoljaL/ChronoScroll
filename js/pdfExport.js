@@ -277,7 +277,13 @@ window.CronoPDF = (function() {
 
           doc.setFont(baseFont, 'normal');
           doc.setFontSize(8.5 * state.fontDayScale);
-          const textYMm = rowTopMm + (geo.hDayMm / 2) + 1.2;
+          const contentHeightMm = Math.max(8.5 * state.fontDayScale, 7,
+            state.showKW && day.isoWeek ? 6.5 * (state.calendarWeekTextSize || 1) : 0) * 25.4 / 72;
+          const contentOffset = state.dayContentAlignment && state.dayContentAlignment !== 'center'
+            ? window.CronoDesigns.dayContentOffset(
+            rowTopMm + (geo.hDayMm - contentHeightMm) / 2, rowTopMm + (geo.hDayMm + contentHeightMm) / 2,
+            rowTopMm, geo.hDayMm, state.dayContentAlignment) : 0;
+          const textYMm = rowTopMm + (geo.hDayMm / 2) + 1.2 + contentOffset;
           const dayLabel = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
           doc.text(dayLabel, cellLeftMm + 2.5, textYMm);
 
@@ -311,7 +317,7 @@ window.CronoPDF = (function() {
             const radius = Math.min(1.2, geo.hDayMm * 0.2);
             window.CronoDesigns.drawPdf(doc, window.CronoDesigns.moonCommands(
               day.moonPhase.type, cellLeftMm + leftOffsetMm + radius,
-              rowTopMm + geo.hDayMm / 2, radius, state.moonOpacity, background, paper), baseFont);
+              rowTopMm + geo.hDayMm / 2 + contentOffset, radius, state.moonOpacity, background, paper), baseFont);
             leftOffsetMm += 2 * radius + 1;
           }
 
@@ -329,7 +335,9 @@ window.CronoPDF = (function() {
                 while (characters.length && doc.getTextWidth(characters.join('') + '…') > maxTitleWidthMm) characters.pop();
                 title = doc.getTextWidth('…') <= maxTitleWidthMm ? characters.join('').trimEnd() + '…' : '';
               }
-              if (title) doc.text(title, cellLeftMm + dayColumnWidthMm - rightOffsetMm, textYMm, { align: 'right' });
+              const compact = (state.designStyle ?? 'classic') === 'classic' && !state.showMoon;
+              if (title) doc.text(title, compact ? cellLeftMm + leftOffsetMm + 1 : cellLeftMm + dayColumnWidthMm - rightOffsetMm,
+                textYMm, { align: compact ? 'left' : 'right' });
             }
           }
         }

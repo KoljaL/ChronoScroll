@@ -32,7 +32,7 @@ test('moon shapes share the selected opacity and disappear at zero opacity', () 
   assert.equal(coloredPaper[0].fillColor, '#642b74');
 });
 
-test('week position and moon preserve the event anchor in print layouts', () => {
+test('only classic print layouts move event text left when moon phases are disabled', () => {
   const month = {
     ...months[2],
     days: [{ dayNum: 1, dayName: 'Mo', isValid: true, isoWeek: 9,
@@ -45,11 +45,15 @@ test('week position and moon preserve the event anchor in print layouts', () => 
       const geo = geometry.calculate(current);
       const withMoon = designs.monthCommands(current, geo, month, 2, 0);
       const withoutMoon = designs.monthCommands({ ...current, showMoon: false }, geo, month, 2, 0);
+      const noPhase = designs.monthCommands(current, geo,
+        { ...month, days: [{ ...month.days[0], moonPhase: null }] }, 2, 0);
       const week = withMoon.find(c => c.role === 'week');
       const event = withMoon.find(c => c.role === 'event');
       const previous = withoutMoon.find(c => c.role === 'event');
       assert.ok(week && event && previous, `${designStyle} ${calendarWeekPosition}`);
-      assert.equal(event.x, previous.x, `${designStyle} ${calendarWeekPosition}`);
+      if (designStyle === 'classic') assert.ok(previous.x < event.x, `${designStyle} ${calendarWeekPosition}`);
+      else assert.equal(event.x, previous.x, `${designStyle} ${calendarWeekPosition}`);
+      assert.equal(noPhase.find(c => c.role === 'event').x, event.x, `${designStyle} ${calendarWeekPosition}`);
       assert.equal(week.align, calendarWeekPosition);
       if (designStyle !== 'gantt') {
         const moon = withMoon.find(c => c.type === 'circle');
@@ -115,13 +119,112 @@ test('narrow split print rows keep week, moon and event in their own column', ()
       const previous = pick(off, 'event');
       const moon = commands.find(c => c.type === 'circle' && c.x >= start && c.x < end);
       assert.ok(week && event && previous && moon);
-      assert.equal(event.x, previous.x);
+      assert.ok(previous.x < event.x);
       assert.ok(moon.x - moon.r >= start && moon.x + moon.r <= event.x);
       assert.ok(event.x + event.bounds.width <= end);
       if (calendarWeekPosition === 'right') assert.ok(event.x + event.bounds.width <= week.x - week.bounds.width);
       else assert.ok(week.x + week.bounds.width <= moon.x - moon.r);
     }
   }
+});
+
+test('classic day contents move as a bounded block in both column layouts', () => {
+  const month = { ...months[2], days: [1, 16].map(dayNum => ({
+    dayNum, dayName: 'Mo', isValid: true, isoWeek: 9, moonPhase: { type: 'first_quarter' },
+    holiday: { title: 'Feiertag' }
+  })) };
+  for (const monthLayout of ['single', 'double']) {
+    for (const subColumns of [1, 2]) {
+      const current = { ...state, hVisible: 70, bVisible: 60, headerHeightMm: 24,
+        fontFamily: 'sans', designStyle: 'classic', monthLayout, subColumns, showMoon: true };
+      const geo = geometry.calculate(current);
+      const commands = alignment => designs.monthCommands({ ...current, dayContentAlignment: alignment }, geo, month, 2, 0)
+        .filter(c => ['day', 'week', 'event', 'moon'].includes(c.role));
+      const top = commands('top');
+      const middle = commands('center');
+      const bottom = commands('bottom');
+      assert.equal(top.length, middle.length);
+      for (const dayNum of [1, 16]) {
+        const rowTop = geo.getDayTopMm(dayNum);
+        const columnStart = geo.getDayPosition(dayNum).column * geo.getMonthMetrics(2).listWidthMm / geo.dayColumns;
+        const inCell = c => {
+          const x = c.type === 'line' ? c.x1 : c.x;
+          const y = c.type === 'line' ? c.y1 : c.y;
+          return x >= columnStart && x < columnStart + geo.getMonthMetrics(2).listWidthMm / geo.dayColumns &&
+            y >= rowTop && y <= rowTop + geo.hDayMm;
+        };
+        const day = list => list.find(c => c.role === 'day' && inCell(c));
+        assert.ok(day(top).y < day(middle).y);
+        assert.ok(day(bottom).y > day(middle).y);
+        const topOffset = day(top).y - day(middle).y;
+        const bottomOffset = day(bottom).y - day(middle).y;
+        for (let i = 0; i < middle.length; i++) {
+          if (!inCell(middle[i])) continue;
+          const coordinate = middle[i].type === 'line' ? 'y1' : 'y';
+          assert.ok(Math.abs((top[i][coordinate] - middle[i][coordinate]) - topOffset) < 1e-8);
+          assert.ok(Math.abs((bottom[i][coordinate] - middle[i][coordinate]) - bottomOffset) < 1e-8);
+          if (top[i].type === 'text') {
+            assert.ok(top[i].y - top[i].bounds.ascent >= rowTop);
+            assert.ok(bottom[i].y + bottom[i].bounds.descent <= rowTop + geo.hDayMm);
+          } else if (top[i].type === 'circle') {
+            assert.ok(top[i].y - top[i].r >= rowTop);
+            assert.ok(bottom[i].y + bottom[i].r <= rowTop + geo.hDayMm);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('alignment leaves an oversized classic block and other designs unchanged', () => {
+  const month = { ...months[2], days: [{
+    dayNum: 1, dayName: 'Mo', isValid: true, isoWeek: 9, holiday: { title: 'Feiertag' }
+  }] };
+  const current = { ...state, hVisible: 10, headerHeightMm: 24, fontFamily: 'sans',
+    designStyle: 'classic', subColumns: 2 };
+  const geo = geometry.calculate(current);
+  const commands = alignment => designs.monthCommands({ ...current, dayContentAlignment: alignment }, geo, month, 2, 0);
+  assert.deepEqual(commands('top'), commands('center'));
+  assert.deepEqual(commands('bottom'), commands('center'));
+  const other = { ...current, hVisible: 70, designStyle: 'zen', subColumns: 1 };
+  const otherGeo = geometry.calculate(other);
+  assert.deepEqual(designs.monthCommands({ ...other, dayContentAlignment: 'top' }, otherGeo, month, 2, 0),
+    designs.monthCommands({ ...other, dayContentAlignment: 'bottom' }, otherGeo, month, 2, 0));
+});
+
+test('classic aligned text and moon coordinates reach canvas, PDF and SVG', () => {
+  const month = { ...months[2], days: [{
+    dayNum: 1, dayName: 'Mo', isValid: true, isoWeek: 9, moonPhase: { type: 'new' },
+    holiday: { title: 'Feiertag' }
+  }] };
+  const current = { ...state, hVisible: 70, headerHeightMm: 24, fontFamily: 'sans',
+    designStyle: 'classic', showMoon: true, dayContentAlignment: 'bottom' };
+  const commands = designs.monthCommands(current, geometry.calculate(current), month, 2, 0);
+  const day = commands.find(c => c.role === 'day');
+  const moon = commands.find(c => c.role === 'moon' && c.type === 'circle');
+  const canvasTexts = [];
+  const canvasCircles = [];
+  designs.drawCanvas({
+    save() {}, restore() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fill() {},
+    fillRect() {}, strokeRect() {},
+    arc(x, y, radius) { canvasCircles.push({ x, y, radius }); },
+    fillText(value, x, y) { canvasTexts.push({ value, x, y }); }
+  }, commands, 2, 'sans');
+  const pdfTexts = [];
+  const pdfCircles = [];
+  designs.drawPdf({
+    setDrawColor() {}, setFillColor() {}, setTextColor() {}, setLineWidth() {}, setLineDashPattern() {},
+    line() {}, rect() {}, setFont() {}, setFontSize() {},
+    circle(x, y, radius) { pdfCircles.push({ x, y, radius }); },
+    text(value, x, y) { pdfTexts.push({ value, x, y }); }
+  }, commands, 'sans');
+  assert.equal(canvasTexts.find(c => c.value === day.value).y, day.y * 2);
+  assert.equal(pdfTexts.find(c => c.value === day.value).y, day.y);
+  assert.equal(canvasCircles[0].y, moon.y * 2);
+  assert.equal(pdfCircles[0].y, moon.y);
+  const svg = designs.svgCommands(commands, 'sans').join('\n');
+  assert.ok(svg.includes(`y="${day.y}"`));
+  assert.ok(svg.includes(`cy="${moon.y}"`));
 });
 
 test('all special designs apply header and calendar-week controls', () => {

@@ -333,6 +333,15 @@
                   <p id="layout-compatibility-note" role="status" class="text-[11px] text-slate-400 mt-1"></p>
                 </div>
                 <div>
+                  <label for="select-day-content-alignment" class="cs-label">Vertikale Position in der Tageszelle</label>
+                  <select id="select-day-content-alignment" class="cs-select" aria-describedby="day-content-alignment-help">
+                    <option value="top">Oben</option>
+                    <option value="center">Mittig</option>
+                    <option value="bottom">Unten</option>
+                  </select>
+                  <p id="day-content-alignment-help" class="text-[11px] text-slate-400 mt-1">Für das klassische Design; bei wenig Platz ist die Verschiebung begrenzt.</p>
+                </div>
+                <div>
                   <label for="input-header-height" class="cs-label">Kopfzone (mm)</label>
                   <input type="number" id="input-header-height" value="22" min="10" max="40" step="1" placeholder="Leer: bisherige Aufteilung" class="cs-input font-mono" />
                 </div>
@@ -850,7 +859,7 @@
         </div>
         <div class="status-brand">
           <span class="build-label">Build: </span>
-          <span id="build-date"><!-- BUILD_DATE -->18.12.2026 12:45<!-- /BUILD_DATE --></span>
+          <span id="build-date"><!-- BUILD_DATE -->18.12.2026 13:22<!-- /BUILD_DATE --></span>
           <a class="status-logo-link" href="https://github.com/KoljaL/ChronoScroll" target="_blank" rel="noopener noreferrer" aria-label="ChronoScroll auf GitHub (öffnet einen neuen Tab)">
             <span class="sr-only">Code: </span>
             <img src="./img/logo.svg" alt="" width="18" height="18" />

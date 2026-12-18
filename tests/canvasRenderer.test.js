@@ -42,19 +42,19 @@ const context = {
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/canvasRenderer.js'), 'utf8'), context);
 
-test('classic preview positions the week and keeps the event anchor when the moon is toggled', () => {
+test('classic legacy preview moves event text left when moon phases are disabled', () => {
   const day = months[0].days[0];
   const original = { ...day };
   Object.assign(day, { isoWeek: 9, moonPhase: { type: 'new' }, holiday: { title: 'Feiertag' } });
   try {
-    const render = (calendarWeekPosition, showMoon) => {
+    const render = (calendarWeekPosition, showMoon, dayContentAlignment = 'center') => {
       const texts = [];
       const circles = [];
       const draw = {
         save() {}, restore() {}, scale() {}, fillRect() {}, strokeRect() {}, setLineDash() {},
         beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fill() {},
-        arc(x, y, radius) { circles.push({ x, radius }); },
-        fillText(value, x) { texts.push({ value, x }); },
+        arc(x, y, radius) { circles.push({ x, y, radius }); },
+        fillText(value, x, y) { texts.push({ value, x, y }); },
         measureText(value) { return { width: String(value).length * 6 }; }
       };
       const state = {
@@ -63,7 +63,7 @@ test('classic preview positions the week and keeps the event anchor when the moo
         holidays: [], zoom: 1, lineGrid: 0.2, lineBorder: 0.6, paperColor: '#ffffff',
         colorHeaderBg: '#ffffff', colorHeaderText: '#000000', colorText: '#000000',
         colorGrid: '#000000', fontFamily: 'sans', fontHeaderScale: 1, fontDayScale: 1,
-        showKW: true, showMoon, showCropMarks: false, calendarWeekPosition
+        showKW: true, showMoon, showCropMarks: false, calendarWeekPosition, dayContentAlignment
       };
       context.window.CronoCanvas.render({ style: {}, getContext: () => draw }, { style: {} }, state);
       return { week: texts.find(t => t.value === 'KW 9'), event: texts.find(t => t.value === 'Feiertag'), moon: circles[0] };
@@ -72,8 +72,13 @@ test('classic preview positions the week and keeps the event anchor when the moo
     const right = render('right', true);
     const withoutMoon = render('right', false);
     assert.ok(right.week.x > left.week.x);
-    assert.equal(right.event.x, withoutMoon.event.x);
+    assert.ok(withoutMoon.event.x < right.event.x);
     assert.ok(right.moon.x + right.moon.radius < right.event.x);
+    const top = render('right', true, 'top');
+    const bottom = render('right', true, 'bottom');
+    assert.ok(top.event.y < right.event.y && right.event.y < bottom.event.y);
+    assert.ok(Math.abs((top.moon.y - right.moon.y) - (top.event.y - right.event.y)) < 1e-8);
+    assert.ok(Math.abs((bottom.week.y - right.week.y) - (bottom.event.y - right.event.y)) < 1e-8);
   } finally {
     Object.keys(day).forEach(key => delete day[key]);
     Object.assign(day, original);
