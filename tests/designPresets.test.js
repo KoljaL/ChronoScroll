@@ -413,7 +413,10 @@ test('all 15 A3 presets fit real glyph bounds at the required print sizes across
           assert.ok(text.some(c => c.role === 'event' && c.value.startsWith('[2] ')), preset.bannerCustomTitle);
         }
         const header = text.find(c => c.role === 'month');
-        assert.ok(header.y - header.bounds.ascent >= 5 - 1e-9, `${preset.bannerCustomTitle}: top`);
+        const headerTopGap = header.y - header.bounds.ascent;
+        const headerBottomGap = geo.daysTopMm - header.y - header.bounds.descent;
+        assert.ok(Math.abs(headerTopGap - headerBottomGap) < 1e-9,
+          `${preset.bannerCustomTitle}: centered month header`);
         assert.equal(text.filter(c => c.role === 'day').length, month.days.filter(day => day.isValid).length);
         for (const c of text) {
           const minPt = c.role === 'month' ? 16 : c.role === 'day' ? 12 : 10;

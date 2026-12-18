@@ -302,7 +302,7 @@ window.CronoDesigns = (function() {
     if (state.headerStyle === 'titlecase') title = month.label;
     if (state.headerStyle === 'numbered') title = `${month.monthNumber} · ${month.monthName.toUpperCase()} ${month.year}`;
     const headerBounds = measure(title, headerSize, true);
-    const headerCenter = 5 + (headerBounds.ascent + headerBounds.descent) / 2;
+    const headerCenter = top / 2;
     const headerBg = state.colorHeaderBg || state.paperColor || '#ffffff';
     if (headerBg !== '#ffffff') rect(x, 0, width, top, { fill: true, fillColor: headerBg, width: 0 });
     text(title, state.headerAlign === 'left' ? x + 2 : x + width / 2,
@@ -312,8 +312,8 @@ window.CronoDesigns = (function() {
           state.monthHeaderTextColor || state.colorHeaderText || state.colorText),
         role: 'month'
       });
-    const headerBottom = 5 + headerBounds.ascent + headerBounds.descent;
-    if (headerBottom + (lanes || m.notesWidthMm ? 6 : 1) > top) {
+    const headerGap = (top - headerBounds.ascent - headerBounds.descent) / 2;
+    if (headerGap < (lanes || m.notesWidthMm ? 6 : 1)) {
       throw new Error('Die Kopfzone ist für die gewählte Schriftgröße zu niedrig. Bitte die Kopfzone vergrößern.');
     }
     line(x, top, x + width, top, Math.max(0.2, state.lineGrid ?? 0.15));
