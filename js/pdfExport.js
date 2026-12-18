@@ -277,18 +277,19 @@ window.CronoPDF = (function() {
 
           doc.setFont(baseFont, 'normal');
           doc.setFontSize(8.5 * state.fontDayScale);
+          const dayLabel = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
+          const paddingMm = window.CronoGeometry.dayCellPaddingMm(state, dayColumnWidthMm, doc.getTextWidth(dayLabel));
           const contentHeightMm = Math.max(8.5 * state.fontDayScale, 7,
             state.showKW && day.isoWeek ? 6.5 * (state.calendarWeekTextSize || 1) : 0) * 25.4 / 72;
           const contentOffset = state.dayContentAlignment && state.dayContentAlignment !== 'center'
             ? window.CronoDesigns.dayContentOffset(
             rowTopMm + (geo.hDayMm - contentHeightMm) / 2, rowTopMm + (geo.hDayMm + contentHeightMm) / 2,
-            rowTopMm, geo.hDayMm, state.dayContentAlignment) : 0;
+            rowTopMm, geo.hDayMm, state.dayContentAlignment, paddingMm) : 0;
           const textYMm = rowTopMm + (geo.hDayMm / 2) + 1.2 + contentOffset;
-          const dayLabel = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
-          doc.text(dayLabel, cellLeftMm + 2.5, textYMm);
+          doc.text(dayLabel, cellLeftMm + paddingMm, textYMm);
 
-          let leftOffsetMm = 2.5 + (doc.getTextWidth(dayLabel)) + 1.5;
-          let rightOffsetMm = 2.5;
+          let leftOffsetMm = paddingMm + (doc.getTextWidth(dayLabel)) + 1.5;
+          let rightOffsetMm = paddingMm;
 
           // Kalenderwoche (KW) am Montag
           if (state.showKW && day.isoWeek) {

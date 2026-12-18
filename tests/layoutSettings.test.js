@@ -302,10 +302,18 @@ test('header controls, separator settings and next-year links update correctly',
   assert.equal(get('select-sub-columns').disabled, false);
   assert.equal(get('select-calendar-week-position').disabled, false);
   assert.equal(get('select-day-content-alignment').disabled, false);
+  assert.equal(get('input-day-cell-padding').disabled, false);
   change('select-day-content-alignment', 'top');
   assert.equal(latestState.dayContentAlignment, 'top');
+  change('input-day-cell-padding', '3.5', 'input');
+  assert.equal(latestState.dayCellPaddingMm, 3.5);
+  change('input-day-cell-padding', '11', 'input');
+  assert.equal(get('input-day-cell-padding').attributes['aria-invalid'], 'true');
+  assert.equal(latestState.dayCellPaddingMm, 3.5);
+  change('input-day-cell-padding', '3.5', 'input');
   change('select-design-style', 'zen');
   assert.equal(get('select-day-content-alignment').disabled, true);
+  assert.equal(get('input-day-cell-padding').disabled, true);
   assert.equal(storage.cronoscroll_design_style, 'zen');
   const zenCard = get('design-options').children.find(button => button.getAttribute('data-design-style') === 'zen');
   assert.equal(zenCard.getAttribute('aria-pressed'), 'true');
@@ -391,6 +399,7 @@ test('header controls, separator settings and next-year links update correctly',
   assert.equal(latestState.calendarWeekTextSize, 1);
   assert.equal(latestState.calendarWeekPosition, 'auto');
   assert.equal(latestState.dayContentAlignment, 'center');
+  assert.equal(latestState.dayCellPaddingMm, 2);
   assert.equal(latestState.moonOpacity, 0.89);
   assert.ok(latestState.holidays.some(event => event.id === 'keep'));
   assert.ok(!latestState.holidays.some(event => event.id === 'vac'));
@@ -410,6 +419,7 @@ test('header controls, separator settings and next-year links update correctly',
   assert.equal(latestState.calendarWeekTextSize, 2);
   assert.equal(latestState.calendarWeekPosition, 'right');
   assert.equal(latestState.dayContentAlignment, 'top');
+  assert.equal(latestState.dayCellPaddingMm, 3.5);
   assert.equal(latestState.moonOpacity, 0.2);
   assert.equal(latestState.designStyle, 'zen');
   assert.equal(latestState.themeKey, 'wood');

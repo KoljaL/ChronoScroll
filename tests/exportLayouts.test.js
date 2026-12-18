@@ -312,10 +312,11 @@ test('classic legacy PDF and SVG move event text left when moon phases are disab
     vm.runInContext(fs.readFileSync(path.join(root, 'js', file), 'utf8'), context);
   }
   for (const monthLayout of ['single', 'double']) {
-    const render = (calendarWeekPosition, showMoon, dayContentAlignment = 'center') => {
-      const current = { ...createState(monthLayout), qrEnabled: false, showKW: true, showMoon, calendarWeekPosition, dayContentAlignment };
+    const render = (calendarWeekPosition, showMoon, dayContentAlignment = 'center', dayCellPaddingMm = 2) => {
+      const current = { ...createState(monthLayout), qrEnabled: false, showKW: true, showMoon, calendarWeekPosition, dayContentAlignment, dayCellPaddingMm };
       context.window.CronoPDF.exportPlotterPDF(current);
       const result = { week: doc.texts.find(t => t.value === 'KW 9'),
+        day: doc.texts.find(t => t.value === '01 Mo'),
         event: doc.texts.find(t => t.value.startsWith('Feiertag')), moon: doc.circles[0] };
       context.window.CronoVector.exportSVG(current);
       result.svg = svg;
@@ -346,6 +347,12 @@ test('classic legacy PDF and SVG move event text left when moon phases are disab
     const svgDayY = output => Number(output.match(/<text x="[^"]+" y="([^"]+)" class="day-text">01 Mo<\/text>/)[1]);
     assert.ok(svgDayY(top.svg) < svgDayY(right.svg));
     assert.ok(svgDayY(bottom.svg) > svgDayY(right.svg));
+    const noPadding = render('right', true, 'top', 0);
+    assert.ok(nearlyEqual(top.day.x - noPadding.day.x, 2));
+    assert.ok(nearlyEqual(top.day.y - noPadding.day.y, 2));
+    const svgDayX = output => Number(output.match(/<text x="([^"]+)" y="[^"]+" class="day-text">01 Mo<\/text>/)[1]);
+    assert.ok(nearlyEqual(svgDayX(top.svg) - svgDayX(noPadding.svg), 2));
+    assert.ok(nearlyEqual(svgDayY(top.svg) - svgDayY(noPadding.svg), 2));
   }
 });
 

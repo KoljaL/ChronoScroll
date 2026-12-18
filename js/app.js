@@ -75,6 +75,7 @@
     calendarWeekTextSize: 1.0,
     calendarWeekPosition: 'auto',
     dayContentAlignment: 'center',
+    dayCellPaddingMm: 2,
     moonOpacity: 0.89,
 
     fontFamily: 'sans',
@@ -549,6 +550,9 @@
     setVal('input-calendar-week-text-size', state.calendarWeekTextSize);
     setVal('select-calendar-week-position', state.calendarWeekPosition ?? 'auto');
     setVal('select-day-content-alignment', state.dayContentAlignment ?? 'center');
+    setVal('input-day-cell-padding', state.dayCellPaddingMm ?? 2);
+    document.getElementById('day-cell-padding-error').classList.add('hidden');
+    document.getElementById('input-day-cell-padding').removeAttribute('aria-invalid');
     setVal('input-moon-opacity', state.moonOpacity);
 
     // Stil
@@ -610,6 +614,7 @@
     setDisabled('input-calendar-week-text-size', !state.showKW);
     setDisabled('select-calendar-week-position', !state.showKW || state.designStyle === 'wochenagenda');
     setDisabled('select-day-content-alignment', state.designStyle !== 'classic');
+    setDisabled('input-day-cell-padding', state.designStyle !== 'classic');
     setDisabled('input-moon-opacity', !state.showMoon);
     const dedicated = ['wochenagenda', 'notizatelier', 'fokus'].includes(state.designStyle);
     setDisabled('select-month-layout', dedicated || (state.designStyle === 'gantt' && state.headerHeightMm != null));
@@ -820,6 +825,11 @@
   }
 
   function applyPreset(name, data) {
+    const padding = data.dayCellPaddingMm ?? 2;
+    if (!Number.isFinite(padding) || padding < 0 || padding > 10) {
+      alert('Der Innenabstand der Tageszelle muss zwischen 0 und 10 mm liegen.');
+      return;
+    }
     const preset = data.fontFamily === 'custom' && !window.CronoFonts.hasCustomFont() ? { ...data, fontFamily: 'sans' } : data;
     if (preset !== data) {
       setFontStatus('Diese Vorlage verwendet eine eigene Schrift. Bitte lade die TTF-Datei erneut hoch.', true);
@@ -838,6 +848,7 @@
     Object.assign(state, normalizePhase3Settings(preset));
     state.headerHeightMm = preset.headerHeightMm ?? null;
     state.dayContentAlignment = preset.dayContentAlignment ?? 'center';
+    state.dayCellPaddingMm = padding;
     state.categoryColors = { ...defaultCategoryColors(), ...preset.categoryColors };
     if (!Array.isArray(preset.holidays)) loadDefaultHolidays();
     if (!state.showVacations) {
@@ -1158,6 +1169,19 @@
     if (dayContentAlignment) dayContentAlignment.addEventListener('change', (e) => {
       state.dayContentAlignment = e.target.value;
       renderPreview();
+    });
+    const dayCellPadding = document.getElementById('input-day-cell-padding');
+    if (dayCellPadding) dayCellPadding.addEventListener('input', (e) => {
+      const padding = e.target.valueAsNumber;
+      const valid = Number.isFinite(padding) && padding >= 0 && padding <= 10;
+      document.getElementById('day-cell-padding-error').classList.toggle('hidden', valid);
+      if (!valid) {
+        e.target.setAttribute('aria-invalid', 'true');
+        return;
+      }
+      e.target.removeAttribute('aria-invalid');
+      state.dayCellPaddingMm = padding;
+      scheduleRenderPreview();
     });
     document.getElementById('checkbox-show-moon').addEventListener('change', (e) => {
       state.showMoon = e.target.checked;

@@ -81,9 +81,9 @@ window.CronoDesigns = (function() {
     return characters.slice(0, lo).join('').trimEnd() + '…';
   }
 
-  function dayContentOffset(top, bottom, rowTop, rowHeight, alignment) {
+  function dayContentOffset(top, bottom, rowTop, rowHeight, alignment, paddingMm = 2) {
     if (alignment !== 'top' && alignment !== 'bottom') return 0;
-    const padding = Math.min(1, rowHeight * 0.1, Math.max(0, (rowHeight - (bottom - top)) / 2));
+    const padding = Math.min(paddingMm, Math.max(0, (rowHeight - (bottom - top)) / 2));
     const min = rowTop + padding - top;
     const max = rowTop + rowHeight - padding - bottom;
     if (min > max) return 0;
@@ -400,18 +400,23 @@ window.CronoDesigns = (function() {
         Math.max(0.25, state.lineGrid ?? 0.15), { role: 'week-boundary' });
       const contentStart = commands.length;
       const label = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
+      const padding = style === 'classic'
+        ? window.CronoGeometry.dayCellPaddingMm(state, lanes ? Math.min(gutter, listWidth) : listWidth,
+          measure(label, daySize, false).width)
+        : 2;
       if (style === 'kursbuch') {
         const ordinal = Math.floor((Date.UTC(month.year, Number(month.monthNumber) - 1, day.dayNum) - Date.UTC(month.year, 0, 1)) / 86400000) + 1;
         text(String(ordinal).padStart(3, '0'), dateX + 1, cy, detailSize, 8, { role: 'ordinal' });
       }
       const hasEvent = !!day.holiday?.title;
-      text(label, dateX + (style === 'kursbuch' ? 10 : 2), lanes && hasEvent ? y + h * 0.28 : cy,
-        daySize, dateWidth - (style === 'kursbuch' ? 11 : 3),
+      text(label, dateX + (style === 'kursbuch' ? 10 : padding), lanes && hasEvent ? y + h * 0.28 : cy,
+        daySize, style === 'classic' ? Math.min(dateWidth - padding - 1, listWidth - 2 * padding)
+          : dateWidth - (style === 'kursbuch' ? 11 : 3),
         { bold: style === 'midcentury', role: 'day', textColor: dayColor });
       const dayCommand = commands[commands.length - 1];
-      let occupiedEnd = dayCommand.role === 'day' ? dayCommand.x + dayCommand.bounds.width : dateX;
+      let occupiedEnd = dayCommand.role === 'day' ? dayCommand.x + dayCommand.bounds.width : dateX + padding;
       let detailStart = cx + gutter + 1;
-      let detailEnd = cx + (lanes ? gutter : listWidth) - 2;
+      let detailEnd = cx + (style === 'classic' && lanes ? Math.min(gutter, listWidth) : lanes ? gutter : listWidth) - padding;
       if (state.showKW && day.isoWeek && style !== 'wochenagenda') {
         const weekOnRight = state.calendarWeekPosition === 'right';
         const weekWidth = Math.min(14, Math.max(0, detailEnd - (lanes ? cx + dateWidth : detailStart)));
@@ -446,8 +451,8 @@ window.CronoDesigns = (function() {
       }
       if (hasEvent) {
         const eventTitle = day.events?.length > 1 ? `[${day.events.length}] ${day.holiday.title}` : day.holiday.title;
-        text(eventTitle, lanes ? cx + 2 : detailStart, lanes ? y + h * 0.78 : cy,
-          detailSize, lanes ? gutter - 4 : detailEnd - detailStart,
+        text(eventTitle, lanes ? cx + padding : detailStart, lanes ? y + h * 0.78 : cy,
+          detailSize, lanes ? (style === 'classic' ? Math.min(gutter, listWidth) - 2 * padding : gutter - 4) : detailEnd - detailStart,
           { role: 'event', textColor: contrastText(bg, day.holiday.textColor || state.colorText) });
       }
       if (style === 'classic' && state.dayContentAlignment && state.dayContentAlignment !== 'center') {
@@ -460,7 +465,7 @@ window.CronoDesigns = (function() {
         });
         if (bounds.length) {
           const offset = dayContentOffset(Math.min(...bounds.map(bound => bound[0])),
-            Math.max(...bounds.map(bound => bound[1])), y, h, state.dayContentAlignment);
+            Math.max(...bounds.map(bound => bound[1])), y, h, state.dayContentAlignment, padding);
           content.forEach(command => {
             if (command.type === 'line') { command.y1 += offset; command.y2 += offset; }
             else command.y += offset;

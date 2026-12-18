@@ -126,20 +126,22 @@ window.CronoVector = (function() {
 
           // Text Tag
           const tCls = (day.isSunday || day.isSaturday) ? 'wk-text' : 'day-text';
+          const measure = (value, size, bold) => window.CronoFonts && window.CronoFonts.measureTextMm
+            ? window.CronoFonts.measureTextMm(value, size, 'sans', bold).width
+            : Array.from(value).length * size;
+          const dayLabel = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
+          const paddingMm = window.CronoGeometry.dayCellPaddingMm(state, dayColumnWidthMm, measure(dayLabel, 2.6, false));
           const contentHeightMm = Math.max(2.6, 2.1,
             state.showKW && day.isoWeek ? 2 * (state.calendarWeekTextSize || 1) : 0);
           const contentOffset = state.dayContentAlignment && state.dayContentAlignment !== 'center'
             ? window.CronoDesigns.dayContentOffset(
             rowTopMm + (geo.hDayMm - contentHeightMm) / 2, rowTopMm + (geo.hDayMm + contentHeightMm) / 2,
-            rowTopMm, geo.hDayMm, state.dayContentAlignment) : 0;
+            rowTopMm, geo.hDayMm, state.dayContentAlignment, paddingMm) : 0;
           const textY = rowTopMm + (geo.hDayMm / 2) + 0.9 + contentOffset;
-          svg.push(`  <text x="${cellLeftMm + 2.5}" y="${textY}" class="${tCls}">${String(day.dayNum).padStart(2,'0')} ${day.dayName}</text>`);
+          svg.push(`  <text x="${cellLeftMm + paddingMm}" y="${textY}" class="${tCls}">${dayLabel}</text>`);
 
-          let leftOffsetMm = 13;
-          let rightOffsetMm = 2.5;
-          const measure = (value, size, bold) => window.CronoFonts && window.CronoFonts.measureTextMm
-            ? window.CronoFonts.measureTextMm(value, size, 'sans', bold).width
-            : Array.from(value).length * size;
+          let leftOffsetMm = paddingMm + Math.max(10.5, measure(dayLabel, 2.6, false) + 1);
+          let rightOffsetMm = paddingMm;
           if (state.showKW && day.isoWeek) {
             const size = 2 * (state.calendarWeekTextSize || 1);
             const available = Math.max(0, dayColumnWidthMm - leftOffsetMm - rightOffsetMm);

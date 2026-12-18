@@ -164,8 +164,8 @@ test('new modes and appended head zone round trip without migrating old full con
   }
   const url = new URL(share.createCurrentUrl(state()));
   const data = JSON.parse(Buffer.from(url.searchParams.get('config'), 'base64url'));
-  assert.equal(share.calendarSettingNames.at(-6), 'headerHeightMm');
-  data[1].splice(-3);
+  assert.equal(share.calendarSettingNames.at(-7), 'headerHeightMm');
+  data[1].splice(-4);
   const restored = { ...state(), headerHeightMm: 22 };
   share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
   assert.equal(restored.headerHeightMm, null);
@@ -190,7 +190,7 @@ test('calendar week position round trips and old links restore the original layo
   }
   const url = new URL(share.createCurrentUrl({ ...state(), calendarWeekPosition: 'left' }));
   const data = JSON.parse(Buffer.from(url.searchParams.get('config'), 'base64url'));
-  data[1].splice(-2);
+  data[1].splice(-3);
   const restored = { ...state(), calendarWeekPosition: 'right' };
   share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
   assert.equal(restored.calendarWeekPosition, 'auto');
@@ -204,10 +204,27 @@ test('day content alignment round trips and older links default to center', () =
     share.restore(url.search, restored);
     assert.equal(restored.dayContentAlignment, dayContentAlignment);
   }
-  const data = JSON.parse(Buffer.from(new URL(share.createCurrentUrl(state())).searchParams.get('config'), 'base64url'));
-  data[1].pop();
+  const data = JSON.parse(Buffer.from(new URL(share.createCurrentUrl({ ...state(), dayContentAlignment: 'top' })).searchParams.get('config'), 'base64url'));
+  data[1].splice(-2);
   const restored = { ...state(), dayContentAlignment: 'bottom' };
   share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
   assert.equal(restored.dayContentAlignment, 'center');
   assert.throws(() => share.createCurrentUrl({ ...state(), dayContentAlignment: 'invalid' }), /dayContentAlignment/);
+});
+
+test('day cell padding round trips and older links default to 2 mm', () => {
+  for (const dayCellPaddingMm of [0, 1.5, 10]) {
+    const url = new URL(share.createCurrentUrl({ ...state(), dayCellPaddingMm }));
+    const restored = { ...state(), dayCellPaddingMm: 7 };
+    share.restore(url.search, restored);
+    assert.equal(restored.dayCellPaddingMm, dayCellPaddingMm);
+  }
+  const data = JSON.parse(Buffer.from(new URL(share.createCurrentUrl(state())).searchParams.get('config'), 'base64url'));
+  data[1].pop();
+  const restored = { ...state(), dayCellPaddingMm: 7 };
+  share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
+  assert.equal(restored.dayCellPaddingMm, 2);
+  for (const dayCellPaddingMm of [-1, 11, NaN]) {
+    assert.throws(() => share.createCurrentUrl({ ...state(), dayCellPaddingMm }), /dayCellPaddingMm/);
+  }
 });

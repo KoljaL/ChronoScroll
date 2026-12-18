@@ -157,6 +157,14 @@ window.CronoGeometry = (function () {
     return '';
   }
 
+  function dayCellPaddingMm(state, widthMm, contentWidthMm = 0) {
+    const padding = state.dayCellPaddingMm ?? 2;
+    if (!Number.isFinite(padding) || padding < 0 || padding > 10) {
+      throw new Error('Der Innenabstand der Tageszelle muss zwischen 0 und 10 mm liegen.');
+    }
+    return Math.min(padding, Math.max(0, (widthMm - contentWidthMm) / 2));
+  }
+
   // ISO 8601 Kalenderwoche ermitteln (Donnerstag-Regel)
   function getISOWeek(date) {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -227,6 +235,7 @@ window.CronoGeometry = (function () {
   return {
     calculate,
     getLayoutError,
+    dayCellPaddingMm,
     getISOWeek,
     flattenColor,
     calendarFilename,

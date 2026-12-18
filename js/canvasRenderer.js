@@ -249,17 +249,19 @@ window.CronoCanvas = (function() {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
 
-        const paddingLeft = 6 * state.zoom;
+        const dateStr = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
+        const scale = 2 * state.zoom;
+        const paddingMm = window.CronoGeometry.dayCellPaddingMm(state,
+          dayColumnWidthPx / scale, ctx.measureText(dateStr).width / scale);
+        const paddingLeft = paddingMm * scale;
         const contentHeight = Math.max(10 * state.fontDayScale, 8.5,
           state.showKW && day.isoWeek ? 7.5 * (state.calendarWeekTextSize || 1) : 0) * state.zoom;
-        const scale = 2 * state.zoom;
         const contentOffset = state.dayContentAlignment && state.dayContentAlignment !== 'center'
           ? window.CronoDesigns.dayContentOffset(
           (rowTopPx + (dayHeightPx - contentHeight) / 2) / scale,
           (rowTopPx + (dayHeightPx + contentHeight) / 2) / scale,
-          rowTopPx / scale, dayHeightPx / scale, state.dayContentAlignment) * scale : 0;
+          rowTopPx / scale, dayHeightPx / scale, state.dayContentAlignment, paddingMm) * scale : 0;
         const textY = rowTopPx + dayHeightPx / 2 + contentOffset;
-        const dateStr = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
         ctx.fillText(dateStr, cellLeftPx + paddingLeft, textY);
 
         let leftOffsetPx = paddingLeft + ctx.measureText(dateStr).width + (4 * state.zoom);

@@ -47,7 +47,7 @@ test('classic legacy preview moves event text left when moon phases are disabled
   const original = { ...day };
   Object.assign(day, { isoWeek: 9, moonPhase: { type: 'new' }, holiday: { title: 'Feiertag' } });
   try {
-    const render = (calendarWeekPosition, showMoon, dayContentAlignment = 'center', zoom = 1) => {
+    const render = (calendarWeekPosition, showMoon, dayContentAlignment = 'center', zoom = 1, dayCellPaddingMm = 2) => {
       const texts = [];
       const circles = [];
       const draw = {
@@ -63,10 +63,11 @@ test('classic legacy preview moves event text left when moon phases are disabled
         holidays: [], zoom, lineGrid: 0.2, lineBorder: 0.6, paperColor: '#ffffff',
         colorHeaderBg: '#ffffff', colorHeaderText: '#000000', colorText: '#000000',
         colorGrid: '#000000', fontFamily: 'sans', fontHeaderScale: 1, fontDayScale: 1,
-        showKW: true, showMoon, showCropMarks: false, calendarWeekPosition, dayContentAlignment
+        showKW: true, showMoon, showCropMarks: false, calendarWeekPosition, dayContentAlignment, dayCellPaddingMm
       };
       context.window.CronoCanvas.render({ style: {}, getContext: () => draw }, { style: {} }, state);
-      return { week: texts.find(t => t.value === 'KW 9'), event: texts.find(t => t.value === 'Feiertag'), moon: circles[0] };
+      return { day: texts.find(t => t.value === '01 Mo'), week: texts.find(t => t.value === 'KW 9'),
+        event: texts.find(t => t.value === 'Feiertag'), moon: circles[0] };
     };
     const left = render('left', true);
     const right = render('right', true);
@@ -81,6 +82,9 @@ test('classic legacy preview moves event text left when moon phases are disabled
     assert.ok(Math.abs((bottom.week.y - right.week.y) - (bottom.event.y - right.event.y)) < 1e-8);
     const zoomedTop = render('right', true, 'top', 2);
     assert.ok(Math.abs(zoomedTop.event.y / 2 - top.event.y) < 1e-8);
+    const noPadding = render('right', true, 'top', 1, 0);
+    assert.ok(Math.abs(top.day.x - noPadding.day.x - 4) < 1e-8);
+    assert.ok(Math.abs(top.day.y - noPadding.day.y - 4) < 1e-8);
   } finally {
     Object.keys(day).forEach(key => delete day[key]);
     Object.assign(day, original);
@@ -223,7 +227,7 @@ test('canvas preview draws day 16 in the second half of its month', () => {
 
   const day16 = textCommands.find(([text]) => text === '16 Mo');
   assert.ok(day16);
-  assert.equal(day16[1], 146);
+  assert.equal(day16[1], 144);
 });
 
 test('preview alignment keeps an oversized plate scrollable and the roll left-aligned', () => {

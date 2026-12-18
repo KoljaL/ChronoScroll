@@ -164,6 +164,59 @@ test('vertical padding is limited to the available space in a short row', () => 
   assert.ok(topOffset <= 0 && bottomOffset >= 0);
 });
 
+test('classic cell padding uses the same horizontal and vertical distance', () => {
+  const month = { ...months[2], days: [1, 16].map(dayNum => ({
+    dayNum, dayName: 'Mo', isValid: true, isoWeek: 9, moonPhase: { type: 'new' },
+    holiday: { title: 'Feiertag' }
+  })) };
+  for (const monthLayout of ['single', 'double']) {
+    for (const subColumns of [1, 2]) {
+      for (const padding of [0, 1.5, 4]) {
+        const current = { ...state, hVisible: 100, bVisible: 60, headerHeightMm: 24,
+          fontFamily: 'sans', designStyle: 'classic', monthLayout, subColumns, showMoon: true,
+          calendarWeekPosition: 'right', dayCellPaddingMm: padding };
+        const geo = geometry.calculate(current);
+        const commands = alignment => designs.monthCommands({ ...current, dayContentAlignment: alignment }, geo, month, 2, 0)
+          .filter(c => ['day', 'week', 'event', 'moon'].includes(c.role));
+        const top = commands('top');
+        const bottom = commands('bottom');
+        for (const dayNum of [1, 16]) {
+          const rowTop = geo.getDayTopMm(dayNum);
+          const cellLeft = geo.getDayPosition(dayNum).column * geo.getMonthMetrics(2).listWidthMm / geo.dayColumns;
+          const inCell = c => {
+            const left = c.align === 'right' ? c.x - c.bounds.width : c.x;
+            return left >= cellLeft && left < cellLeft + geo.getMonthMetrics(2).listWidthMm / geo.dayColumns &&
+              c.y >= rowTop && c.y <= rowTop + geo.hDayMm;
+          };
+          const topCell = top.filter(inCell);
+          const bottomCell = bottom.filter(inCell);
+          const date = topCell.find(c => c.role === 'day');
+          assert.ok(date);
+          assert.ok(Math.abs(date.x - cellLeft - padding) < 1e-8);
+          const upper = Math.min(...topCell.map(c => c.type === 'text' ? c.y - c.bounds.ascent : c.y - c.r));
+          const lower = Math.max(...bottomCell.map(c => c.type === 'text' ? c.y + c.bounds.descent : c.y + c.r));
+          assert.ok(Math.abs(upper - rowTop - padding) < 1e-8);
+          assert.ok(Math.abs(rowTop + geo.hDayMm - lower - padding) < 1e-8);
+          const cellRight = cellLeft + geo.getMonthMetrics(2).listWidthMm / geo.dayColumns;
+          for (const command of topCell.filter(c => c.type === 'text')) {
+            const left = command.align === 'right' ? command.x - command.bounds.width : command.x;
+            const right = command.align === 'right' ? command.x : command.x + command.bounds.width;
+            assert.ok(left >= cellLeft + padding - 1e-8, `${monthLayout}/${subColumns}/${padding}/${dayNum}: ${JSON.stringify(command)}`);
+            assert.ok(right <= cellRight - padding + 1e-8, `${monthLayout}/${subColumns}/${padding}/${dayNum}: ${JSON.stringify(command)}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('padding is reduced for narrow cells without changing the configured value', () => {
+  const current = { ...state, dayCellPaddingMm: 10 };
+  assert.equal(geometry.dayCellPaddingMm(current, 12, 8), 2);
+  assert.equal(current.dayCellPaddingMm, 10);
+  assert.throws(() => geometry.dayCellPaddingMm({ ...current, dayCellPaddingMm: -1 }, 12), /Innenabstand/);
+});
+
 test('classic day contents move as a bounded block in both column layouts', () => {
   const month = { ...months[2], days: [1, 16].map(dayNum => ({
     dayNum, dayName: 'Mo', isValid: true, isoWeek: 9, moonPhase: { type: 'first_quarter' },
