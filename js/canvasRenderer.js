@@ -647,6 +647,8 @@ window.CronoCanvas = (function() {
     const qrY = data.y * pixelsPerMm;
 
     ctx.fillStyle = '#ffffff';
+    ctx.fillRect(qrX + qrSize, 0, (geo.lTotalMm - data.x - data.size) * pixelsPerMm,
+      geo.hVisibleMm * pixelsPerMm);
     ctx.fillRect(qrX, qrY, qrSize, qrSize);
     ctx.fillStyle = '#000000';
     for (let row = 0; row < moduleCount; row++) {

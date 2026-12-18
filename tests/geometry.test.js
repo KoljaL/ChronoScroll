@@ -61,8 +61,25 @@ test('QR placement preserves the requested gap and rejects an insufficient buffe
     const state = { bVisible: 42, hVisible: 30, pufferRight: 15, qrGapMm: 40 };
     const geo = calculate(state);
     const qr = context.window.CronoGeometry.createQr(state, geo, dependencies);
+    assert.equal(qr.size, 50);
     assert.equal(qr.x - (geo.lTotalMm - geo.pufferRightMm), 40);
     assert.ok(qr.x + qr.size <= geo.lTotalMm);
+    for (const size of [30, 75, 100]) {
+      assert.equal(context.window.CronoGeometry.createQr({ ...state, qrSizeMm: size }, geo, dependencies).size, size);
+    }
+    for (const size of [29, 101, NaN]) {
+      assert.throws(() => context.window.CronoGeometry.createQr(
+        { ...state, qrSizeMm: size }, geo, dependencies), /zwischen 30 und 100/);
+    }
+    const denseDependencies = {
+      ...dependencies,
+      qrcode: () => ({ addData() {}, make() {}, getModuleCount: () => 177 })
+    };
+    assert.ok(context.window.CronoGeometry.createQr(state, geo, denseDependencies).moduleSize >= 0.25);
+    assert.throws(() => context.window.CronoGeometry.createQr(
+      { ...state, qrSizeMm: 30 }, geo, denseDependencies), /Module.*zu klein/);
+    assert.throws(() => context.window.CronoGeometry.createQr(
+      { ...state, pufferRight: 8, qrSizeMm: 50 }, calculate({ ...state, pufferRight: 8 }), dependencies), /zu schmal/);
     assert.throws(() => context.window.CronoGeometry.createQr(
       { ...state, qrGapMm: 149 }, geo, dependencies), /zu schmal/);
     assert.equal(context.window.CronoGeometry.createQr({ ...state, qrEnabled: false }, geo, {}), null);

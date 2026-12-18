@@ -54,6 +54,7 @@
     bannerCustomTitle: 'CRONOSCROLL 2027',
     qrEnabled: true,
     qrGapMm: 40,
+    qrSizeMm: 50,
     showVacations: false,
 
     monthLayout: 'single', // 'single' oder 'double' Tageslisten pro Monat
@@ -518,6 +519,7 @@
     setVal('input-b-visible', state.bVisible);
     setChecked('checkbox-show-qr', state.qrEnabled);
     setVal('input-qr-gap', state.qrGapMm);
+    setVal('input-qr-size', state.qrSizeMm);
     setChecked('checkbox-show-vacations', state.showVacations);
     setVal('input-puffer-left', state.pufferLeft);
     setVal('input-puffer-right', state.pufferRight);
@@ -607,6 +609,7 @@
     };
     const sep = state.monthSeparators[state.monthLayout === 'double' ? 'double' : 'single'];
     setDisabled('input-qr-gap', !state.qrEnabled);
+    setDisabled('input-qr-size', !state.qrEnabled);
     setDisabled('input-month-separator-width', !sep.enabled);
     setDisabled('color-month-separator', !sep.enabled);
     setDisabled('checkbox-month-separator-header', !sep.enabled);
@@ -830,6 +833,11 @@
       alert('Der Innenabstand der Tageszelle muss zwischen 0 und 10 mm liegen.');
       return;
     }
+    const qrSize = data.qrSizeMm ?? 50;
+    if (!Number.isFinite(qrSize) || qrSize < 30 || qrSize > 100) {
+      alert('Die QR-Code-Größe muss zwischen 30 und 100 mm liegen.');
+      return;
+    }
     const preset = data.fontFamily === 'custom' && !window.CronoFonts.hasCustomFont() ? { ...data, fontFamily: 'sans' } : data;
     if (preset !== data) {
       setFontStatus('Diese Vorlage verwendet eine eigene Schrift. Bitte lade die TTF-Datei erneut hoch.', true);
@@ -847,6 +855,7 @@
     );
     Object.assign(state, normalizePhase3Settings(preset));
     state.headerHeightMm = preset.headerHeightMm ?? null;
+    state.qrSizeMm = qrSize;
     state.dayContentAlignment = preset.dayContentAlignment ?? 'center';
     state.dayCellPaddingMm = padding;
     state.categoryColors = { ...defaultCategoryColors(), ...preset.categoryColors };
@@ -1075,6 +1084,7 @@
       renderPreview();
     });
     bindNum('input-qr-gap', 'qrGapMm');
+    bindNum('input-qr-size', 'qrSizeMm');
     bindNum('input-month-header-text-size', 'monthHeaderTextSize');
     bindNum('input-calendar-week-text-size', 'calendarWeekTextSize');
     bindNum('input-moon-opacity', 'moonOpacity');

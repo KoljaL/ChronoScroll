@@ -389,6 +389,7 @@ window.CronoPDF = (function() {
     if (qrData) {
       const { qr, count: moduleCount, size: qrSizeMm, moduleSize: moduleSizeMm, x: qrX, y: qrY } = qrData;
       doc.setFillColor(255, 255, 255);
+      doc.rect(qrX + qrSizeMm, 0, geo.lTotalMm - qrX - qrSizeMm, geo.hVisibleMm, 'F');
       doc.rect(qrX, qrY, qrSizeMm, qrSizeMm, 'F');
       doc.setFillColor(0, 0, 0);
       for (let row = 0; row < moduleCount; row++) {

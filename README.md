@@ -148,7 +148,7 @@ Alle Abmessungen leiten sich dynamisch von der montierten Schreibplatte ab:
   * **Vorlagenkatalog als PDF:** Die erste Inhaltsseite zeigt eine frontale Produktillustration mit Holzleisten, Papierrollen und dem App-Standarddesign. Sie und die Sichtfensterseite je integrierter Vorlage zeigen das gewählte Jahr und den gewählten Dreimonatsausschnitt ohne Termine, Feiertage oder Ferien. Das Inhaltsverzeichnis wird bei Bedarf auf weiteren Seiten fortgesetzt. Die Infobox überlagert die Vorschau und zeigt wichtige Vorlagenparameter; der Katalog ist kein druckfertiger Kalender. QR-Code und anklickbarer Link öffnen online dieselbe Vorlage und denselben Ausschnitt; dabei erzeugt die Anwendung regionale Feiertage und gegebenenfalls Ferien. Die QR-Codes entstehen lokal, aber die Links benötigen Internet und enthalten unverschlüsselte Einstellungen einschließlich Kalendername, keine persönlichen Termine.
   * Vorlagen werden unter dem Kalendernamen lokal im Browser (`localStorage`) gespeichert. Ältere Vorlagen erhalten nur für fehlende Maße 29,7 × 42 cm; vorhandene Maße, Feldnamen und eigene Termine bleiben erhalten. Ferien sind bei der Altvorlagen-Normalisierung deaktiviert.
   * Teilbare Links öffnen die Gestaltungseinstellungen für das aktuelle oder das folgende Jahr. Individuelle und importierte Termine werden nicht übertragen; Feiertage und, falls aktiviert, Ferien werden für das gewählte Jahr und die Region neu berechnet. Eigene Schriftdateien müssen erneut geladen werden.
-  * Der optionale QR-Code erscheint in der Druckrollen-Vorschau und im Kalenderexport. Sein Abstand zum letzten Monat beträgt standardmäßig 40 mm; bei zu kleinem rechtem Nachlauf wird ein Hinweis angezeigt.
+  * Der optionale QR-Code erscheint in der Druckrollen-Vorschau und im Kalenderexport. Seine Größe einschließlich weißem Rand ist zwischen 30 und 100 mm einstellbar (Standard: 50 mm), der Abstand zum letzten Monat beträgt standardmäßig 40 mm. Rechts vom QR-Code bleibt der Nachlauf weiß. Bei Platzmangel oder zu kleinen QR-Modulen für den Druck wird ein Hinweis angezeigt; ein Probedruck und Scan sind empfehlenswert.
 
 ### Datenmodell für Darstellung, Farbwelten und Teilen
 
@@ -181,6 +181,7 @@ Für eine neue lokale Vorlage sollte der Wert ein vollständiges Zustandsobjekt 
     "bannerCustomTitle": "Frühlingsplan 2027",
     "qrEnabled": true,
     "qrGapMm": 40,
+    "qrSizeMm": 50,
     "showVacations": false,
     "monthLayout": "single",
     "designStyle": "classic",
@@ -282,9 +283,9 @@ Danach die Seite neu laden und die Vorlage im Tab „Vorlagen & Teilen“ laden.
 * **Darstellung und Farbwelt:** `designStyle` (`classic`, `midcentury`, `bauhaus`, `gantt`, `zen`, `kursbuch`, `wochenagenda`, `notizatelier` oder `fokus`), `themeKey` (gültiger Farbwelt-Schlüssel, `null` oder leerer Text) und `categoryColors` mit den erforderlichen Einträgen `public`, `vacation` und `custom`. Die Farbwelt-Schlüssel sind `wood`, `minimal`, `architect`, `sage`, `modern`, `coastal` und `warm`; auch die Kategorie-Farbwerte müssen `#RRGGBB` oder `#RRGGBBAA` sein.
 * **CAD und QR:** `backpanelOffsetHeightMm` und `backpanelOffsetWidthMm` (je −100 bis 100 mm), `qrEnabled` (boolesch), `qrGapMm` (0–100 mm) und `showVacations` (boolesch).
 * **Kopf- und Kalenderwochenanzeige:** `monthHeaderTextColor`, `monthHeaderTextSize` (0,5–3), `calendarWeekTextColor`, `calendarWeekTextSize` (0,5–3), `calendarWeekPosition` (`auto`, `left`, `right`), `dayContentAlignment` (`top`, `center`, `bottom`), `dayCellPaddingMm` (0–10 mm) und `moonOpacity` (0–1). Ältere Vorlagen und Links verwenden `auto` für die KW, `center` für den Tagesinhalt und 2 mm Innenabstand.
-* **Angehängte Felder:** `paperGrammage` (60–250, Fallback 80), `windingAllowanceLeftMm` und `windingAllowanceRightMm` (0–200, Fallback 0), `cropMarkStyle` (`none`, `corners`, `lines`, Fallback aus `showCropMarks`), zuletzt `headerHeightMm` (10–40 mm oder `null`, Fallback `?? null`). Bestehende Array-Positionen und Payload-Version bleiben unverändert. Inkompatible neue Layoutkombinationen werden mit Meldung verworfen, ohne den bisherigen Zustand teilweise zu überschreiben.
+* **Angehängte Felder:** `paperGrammage` (60–250, Fallback 80), `windingAllowanceLeftMm` und `windingAllowanceRightMm` (0–200, Fallback 0), `cropMarkStyle` (`none`, `corners`, `lines`, Fallback aus `showCropMarks`), `headerHeightMm` (10–40 mm oder `null`), `calendarWeekPosition`, `dayContentAlignment`, `dayCellPaddingMm` und zuletzt `qrSizeMm` (30–100 mm, Fallback 50). Bestehende Array-Positionen und Payload-Version bleiben unverändert. Inkompatible neue Layoutkombinationen werden mit Meldung verworfen, ohne den bisherigen Zustand teilweise zu überschreiben.
 
-Dieses Beispiel erzeugt aus dem oben gezeigten Vorlagenobjekt einen aktuellen Jahreslink. `preset` ist dabei der Wert unter dem gewünschten Vorlagennamen, nicht das äußere Objekt mit dem Vorlagennamen als Schlüssel. Die 51 Feldnamen müssen in genau dieser Reihenfolge in `werte` stehen:
+Dieses Beispiel erzeugt aus dem oben gezeigten Vorlagenobjekt einen aktuellen Jahreslink. `preset` ist dabei der Wert unter dem gewünschten Vorlagennamen, nicht das äußere Objekt mit dem Vorlagennamen als Schlüssel. Die Feldnamen müssen in genau dieser Reihenfolge in `werte` stehen:
 
 ```js
 const shareFieldOrder = [
@@ -300,7 +301,8 @@ const shareFieldOrder = [
   'showVacations', 'monthHeaderTextColor', 'monthHeaderTextSize',
   'calendarWeekTextColor', 'calendarWeekTextSize', 'moonOpacity',
   'paperGrammage', 'windingAllowanceLeftMm', 'windingAllowanceRightMm',
-  'cropMarkStyle', 'headerHeightMm'
+  'cropMarkStyle', 'headerHeightMm', 'calendarWeekPosition',
+  'dayContentAlignment', 'dayCellPaddingMm', 'qrSizeMm'
 ];
 const separators = ['single', 'double'].map(layout => {
   const item = preset.monthSeparators[layout];
@@ -310,7 +312,9 @@ const payload = [
   1,
   shareFieldOrder.map(name => preset[name] ?? ({
     paperGrammage: 80, windingAllowanceLeftMm: 0, windingAllowanceRightMm: 0,
-    cropMarkStyle: preset.showCropMarks ? 'corners' : 'none', headerHeightMm: null
+    cropMarkStyle: preset.showCropMarks ? 'corners' : 'none', headerHeightMm: null,
+    calendarWeekPosition: 'auto', dayContentAlignment: 'center', dayCellPaddingMm: 2,
+    qrSizeMm: 50
   })[name]),
   preset.country,
   preset.bundesland,

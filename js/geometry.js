@@ -216,10 +216,19 @@ window.CronoGeometry = (function () {
     }
     const count = qr.getModuleCount();
     const gap = Math.max(0, Number.isFinite(state.qrGapMm) ? state.qrGapMm : 40);
-    const size = Math.min(geo.pufferRightMm - gap, geo.hVisibleMm - 10, 100);
+    const size = state.qrSizeMm ?? 50;
+    if (!Number.isFinite(size) || size < 30 || size > 100) {
+      throw new Error('Die QR-Code-Größe muss zwischen 30 und 100 mm liegen.');
+    }
+    if (size > geo.pufferRightMm - gap || size > geo.hVisibleMm - 10) {
+      throw new Error('Der rechte Montagepuffer oder die Höhe ist für QR-Code und Abstand zu schmal. Bitte den Nachlauf vergrößern oder den QR-Code verkleinern.');
+    }
     const moduleSize = size / (count + 8);
-    if (!Number.isFinite(count) || count <= 0 || !Number.isFinite(size) || moduleSize < 0.25) {
-      throw new Error('Der rechte Montagepuffer ist für QR-Code und Abstand zu schmal. Bitte den Nachlauf vergrößern oder den QR-Code deaktivieren.');
+    if (!Number.isFinite(count) || count <= 0) {
+      throw new Error('Der QR-Code ist ungültig.');
+    }
+    if (moduleSize < 0.25) {
+      throw new Error('Die QR-Code-Module sind für den Druck zu klein. Bitte die QR-Code-Größe erhöhen.');
     }
     const leadOutMm = geo.leadOutMm ?? geo.pufferRightMm;
     return {

@@ -210,6 +210,7 @@ window.CronoVector = (function() {
 
     if (qrData) {
       const { qr, count, size, moduleSize, x, y } = qrData;
+      svg.push(`  <rect x="${x + size}" y="0" width="${wMm - x - size}" height="${hMm}" fill="#ffffff"/>`);
       svg.push(`  <g id="qr-code"><rect x="${x}" y="${y}" width="${size}" height="${size}" fill="#ffffff"/>`);
       for (let row = 0; row < count; row++) {
         for (let col = 0; col < count;) {

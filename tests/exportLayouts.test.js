@@ -461,6 +461,7 @@ test('PDF encodes the shared URL as vector modules within the right buffer', () 
   const state = {
     ...createState('double'),
     bannerCustomTitle: 'Kalender 2027', country: 'DE', bundesland: 'NW',
+    qrSizeMm: 65,
     guideLinesStyle: 'dashed', showMoon: true,
     colorSaturdayText: '#0f172a', colorSundayText: '#e11d48',
     colorWeekendBg: '#f1f5f9', colorWeekendText: '#e11d48',
@@ -473,17 +474,20 @@ test('PDF encodes the shared URL as vector modules within the right buffer', () 
   assert.equal(encodedUrl, context.window.CronoShare.createNextYearUrl(state));
   assert.deepEqual(Array.from(exportedDoc.options.format), [2260, 320]);
   const white = exportedDoc.rects.find(({ args, color }) =>
-    args[0] === 2150 && args[1] === 110 && args[2] === 100 &&
-    args[3] === 100 && JSON.stringify(color) === '[255,255,255]');
+    args[0] === 2150 && args[1] === 127.5 && args[2] === 65 &&
+    args[3] === 65 && JSON.stringify(color) === '[255,255,255]');
   assert.ok(white);
-  const moduleSize = 100 / (qr.getModuleCount() + 8);
+  assert.ok(exportedDoc.rects.some(({ args, color }) =>
+    args[0] === 2215 && args[1] === 0 && args[2] === 45 && args[3] === 320 &&
+    JSON.stringify(color) === '[255,255,255]'));
+  const moduleSize = 65 / (qr.getModuleCount() + 8);
   const black = exportedDoc.rects.filter(({ color, args }) =>
     JSON.stringify(color) === '[0,0,0]' && args[4] === 'F');
   const drawn = new Set();
   for (const { args: [x, y, width, height] } of black) {
-    assert.ok(x >= 2150 + 4 * moduleSize && x + width <= 2250 - 4 * moduleSize + 1e-9);
-    assert.ok(y >= 110 + 4 * moduleSize && y + height <= 210 - 4 * moduleSize + 1e-9);
-    const row = Math.round((y - 110) / moduleSize) - 4;
+    assert.ok(x >= 2150 + 4 * moduleSize && x + width <= 2215 - 4 * moduleSize + 1e-9);
+    assert.ok(y >= 127.5 + 4 * moduleSize && y + height <= 192.5 - 4 * moduleSize + 1e-9);
+    const row = Math.round((y - 127.5) / moduleSize) - 4;
     const first = Math.round((x - 2150) / moduleSize) - 4;
     for (let col = first; col < first + Math.round(width / moduleSize); col++) drawn.add(`${row},${col}`);
   }
@@ -501,7 +505,8 @@ test('PDF encodes the shared URL as vector modules within the right buffer', () 
   };
   vm.runInContext(fs.readFileSync(path.join(root, 'js/svgExport.js'), 'utf8'), context);
   context.window.CronoVector.exportSVG(state);
-  assert.ok(svg.includes('<g id="qr-code"><rect x="2150" y="110" width="100" height="100"'));
+  assert.ok(svg.includes('<rect x="2215" y="0" width="45" height="320" fill="#ffffff"/>'));
+  assert.ok(svg.includes('<g id="qr-code"><rect x="2150" y="127.5" width="65" height="65"'));
   state.qrEnabled = false;
   context.window.CronoVector.exportSVG(state);
   assert.ok(!svg.includes('id="qr-code"'));

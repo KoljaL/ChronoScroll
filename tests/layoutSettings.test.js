@@ -374,6 +374,7 @@ test('header controls, separator settings and next-year links update correctly',
   change('input-b-visible', '50', 'input');
   change('checkbox-show-qr', false);
   change('input-qr-gap', '12', 'input');
+  change('input-qr-size', '75', 'input');
   change('input-month-header-text-color', '#abcdef', 'input');
   change('input-calendar-week-text-color', '#fedcba', 'input');
   change('input-calendar-week-text-size', '2', 'input');
@@ -394,6 +395,7 @@ test('header controls, separator settings and next-year links update correctly',
   assert.equal(latestState.showVacations, false);
   assert.equal(latestState.qrEnabled, true);
   assert.equal(latestState.qrGapMm, 40);
+  assert.equal(latestState.qrSizeMm, 50);
   assert.equal(latestState.monthHeaderTextColor, '#123456');
   assert.equal(latestState.calendarWeekTextColor, '#64748b');
   assert.equal(latestState.calendarWeekTextSize, 1);
@@ -414,6 +416,7 @@ test('header controls, separator settings and next-year links update correctly',
   assert.equal(latestState.bVisible, 50);
   assert.equal(latestState.qrEnabled, false);
   assert.equal(latestState.qrGapMm, 12);
+  assert.equal(latestState.qrSizeMm, 75);
   assert.equal(latestState.monthHeaderTextColor, '#abcdef');
   assert.equal(latestState.calendarWeekTextColor, '#fedcba');
   assert.equal(latestState.calendarWeekTextSize, 2);

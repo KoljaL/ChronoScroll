@@ -290,13 +290,15 @@ test('roll preview places the QR after the configured gap and reports insufficie
   const geo = geometryContext.window.CronoGeometry.calculate(state);
   const qrX = (geo.lTotalMm - geo.pufferRightMm + 40) * 2;
   assert.equal(error, null);
-  assert.ok(fills.some(fill => fill.color === '#ffffff' && fill.rect[0] === qrX && fill.rect[2] === 200));
+  assert.ok(fills.some(fill => fill.color === '#ffffff' && fill.rect[0] === qrX && fill.rect[2] === 100));
+  assert.ok(fills.some(fill => fill.color === '#ffffff' && fill.rect[0] === qrX + 100 &&
+    fill.rect[1] === 0 && fill.rect[2] === 120 && fill.rect[3] === 640));
 
   fills.length = 0;
   state.qrEnabled = false;
   context.window.CronoCanvas.render(canvas, { style: {} }, state, options);
   assert.equal(error, null);
-  assert.ok(!fills.some(fill => fill.color === '#ffffff' && fill.rect[0] === qrX && fill.rect[2] === 200));
+  assert.ok(!fills.some(fill => fill.color === '#ffffff' && fill.rect[0] === qrX && fill.rect[2] === 100));
 
   state.qrEnabled = true;
   state.pufferRight = 2;

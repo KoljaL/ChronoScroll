@@ -32,6 +32,7 @@ function state() {
 
 test('next-year URL round trips only durable settings and updates matching title years', () => {
   const original = state();
+  original.qrSizeMm = 75;
   const url = new URL(share.createNextYearUrl(original));
   assert.equal(`${url.origin}${url.pathname}`, 'https://koljal.github.io/ChronoScroll/');
   const restored = state();
@@ -46,10 +47,23 @@ test('next-year URL round trips only durable settings and updates matching title
   assert.equal(restored.monthSeparators.double.widthMm, 2);
   assert.equal(restored.designStyle, 'gantt');
   assert.equal(restored.themeKey, 'architect');
+  assert.equal(restored.qrSizeMm, 75);
   assert.deepEqual(restored.holidays, []);
   assert.equal(restored.zoom, 1);
   assert.equal(restored.holidaySearchQuery, '');
   assert.equal(original.year, 2027);
+});
+
+test('QR sizes in legacy links default to 50 mm and invalid sizes are rejected', () => {
+  const url = new URL(share.createCurrentUrl({ ...state(), qrSizeMm: 75 }));
+  const data = JSON.parse(Buffer.from(url.searchParams.get('config'), 'base64url').toString('utf8'));
+  data[1].pop();
+  const restored = { ...state(), qrSizeMm: 90 };
+  share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
+  assert.equal(restored.qrSizeMm, 50);
+  for (const qrSizeMm of [29, 101]) {
+    assert.throws(() => share.createCurrentUrl({ ...state(), qrSizeMm }), /qrSizeMm/);
+  }
 });
 
 test('current-year URL retains year and title even at the last supported year', () => {
@@ -164,8 +178,7 @@ test('new modes and appended head zone round trip without migrating old full con
   }
   const url = new URL(share.createCurrentUrl(state()));
   const data = JSON.parse(Buffer.from(url.searchParams.get('config'), 'base64url'));
-  assert.equal(share.calendarSettingNames.at(-7), 'headerHeightMm');
-  data[1].splice(-4);
+  data[1].splice(share.calendarSettingNames.indexOf('headerHeightMm'));
   const restored = { ...state(), headerHeightMm: 22 };
   share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
   assert.equal(restored.headerHeightMm, null);
@@ -199,7 +212,7 @@ test('calendar week position round trips and old links restore the original layo
   }
   const url = new URL(share.createCurrentUrl({ ...state(), calendarWeekPosition: 'left' }));
   const data = JSON.parse(Buffer.from(url.searchParams.get('config'), 'base64url'));
-  data[1].splice(-3);
+  data[1].splice(share.calendarSettingNames.indexOf('calendarWeekPosition'));
   const restored = { ...state(), calendarWeekPosition: 'right' };
   share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
   assert.equal(restored.calendarWeekPosition, 'auto');
@@ -214,7 +227,7 @@ test('day content alignment round trips and older links default to center', () =
     assert.equal(restored.dayContentAlignment, dayContentAlignment);
   }
   const data = JSON.parse(Buffer.from(new URL(share.createCurrentUrl({ ...state(), dayContentAlignment: 'top' })).searchParams.get('config'), 'base64url'));
-  data[1].splice(-2);
+  data[1].splice(share.calendarSettingNames.indexOf('dayContentAlignment'));
   const restored = { ...state(), dayContentAlignment: 'bottom' };
   share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
   assert.equal(restored.dayContentAlignment, 'center');
@@ -229,7 +242,7 @@ test('day cell padding round trips and older links default to 2 mm', () => {
     assert.equal(restored.dayCellPaddingMm, dayCellPaddingMm);
   }
   const data = JSON.parse(Buffer.from(new URL(share.createCurrentUrl(state())).searchParams.get('config'), 'base64url'));
-  data[1].pop();
+  data[1].splice(share.calendarSettingNames.indexOf('dayCellPaddingMm'));
   const restored = { ...state(), dayCellPaddingMm: 7 };
   share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
   assert.equal(restored.dayCellPaddingMm, 2);
