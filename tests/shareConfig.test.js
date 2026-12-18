@@ -181,6 +181,15 @@ test('new modes and appended head zone round trip without migrating old full con
   assert.deepEqual(JSON.parse(JSON.stringify(restored)), before);
 });
 
+test('a 15 mm head zone is accepted and round-trips through shared settings', () => {
+  const original = { ...state(), designStyle: 'classic', monthLayout: 'single', headerHeightMm: 15 };
+  const url = new URL(share.createCurrentUrl(original));
+  const restored = { ...original, headerHeightMm: 22 };
+  share.restore(url.search, restored);
+  assert.equal(restored.headerHeightMm, 15);
+  assert.throws(() => share.createCurrentUrl({ ...original, headerHeightMm: 9 }), /headerHeightMm/);
+});
+
 test('calendar week position round trips and old links restore the original layout', () => {
   for (const calendarWeekPosition of ['auto', 'left', 'right']) {
     const url = new URL(share.createCurrentUrl({ ...state(), calendarWeekPosition }));

@@ -131,7 +131,8 @@ test('a thin separator preserves its exact millimetre width', () => {
       assert.ok(Math.abs(geo.getDayTopMm(31) + geo.hDayMm - 297) < 1e-9);
       assert.equal(geo.lTotalMm, 2260);
     }
-    assert.throws(() => calculate({ headerHeightMm: 17 }), /Kopfzone/);
+    assert.equal(calculate({ headerHeightMm: 15 }).daysTopMm, 15);
+    assert.throws(() => calculate({ headerHeightMm: 9 }), /Kopfzone/);
     assert.throws(() => calculate({ headerHeightMm: 41 }), /Kopfzone/);
     assert.throws(() => calculate({ designStyle: 'notizatelier', monthLayout: 'double' }), /einspaltige/);
     assert.throws(() => calculate({ designStyle: 'fokus', subColumns: 2 }), /Zusatzspalte/);

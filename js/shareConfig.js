@@ -48,7 +48,7 @@ window.CronoShare = (function() {
     ['windingAllowanceLeftMm', number(0, 200)],
     ['windingAllowanceRightMm', number(0, 200)],
     ['cropMarkStyle', choice('none', 'corners', 'lines')],
-    ['headerHeightMm', value => value === null || number(18, 40)(value)],
+    ['headerHeightMm', value => value === null || number(10, 40)(value)],
     ['calendarWeekPosition', choice('auto', 'left', 'right')],
     ['dayContentAlignment', choice('top', 'center', 'bottom')],
     ['dayCellPaddingMm', number(0, 10)]

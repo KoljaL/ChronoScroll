@@ -238,7 +238,7 @@ test('export aborts instead of clipping an unplaceable custom title', async () =
 test('real A3 PDFs retain minimum text sizes after fitting in classic, Gantt and all three new modes', async () => {
   for (const designStyle of ['classic', 'gantt', 'wochenagenda', 'notizatelier', 'fokus']) {
     const { pdf } = await createPdf('sans', {
-      hVisible: 29.7, headerHeightMm: 24, designStyle,
+      hVisible: 29.7, headerHeightMm: designStyle === 'classic' ? 15 : 24, designStyle,
       subColumns: designStyle === 'gantt' ? 4 : 1,
       pufferLeftContent: 'title', pufferRightContent: 'notes'
     });

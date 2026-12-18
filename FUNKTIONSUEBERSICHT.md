@@ -56,7 +56,7 @@ Diese Einstellungen beeinflussen die Darstellung der Tageszeilen und Monatsköpf
 | [ ] | Tageszeilen in Personen-Spalten aufteilen | Nein | Ja | Eine bis vier Spalten; in Vorschau, PDF und SVG vorhanden, mit unterschiedlichen Linienstilen. |
 | [ ] | Gantt-Planungsspuren anzeigen | Ja | Ja | Gleich breite, beschriftete Spuren nach Vorlageneinstellung; Datum, KW und Termintext stehen links davon. |
 | [ ] | Wochenagenda, Notizatelier und Fokus-Checkliste wählen | Ja | Ja | Wochenklammer mit einmaliger KW je Abschnitt; eigenständige Monats-Notizspalte; leere tägliche Abhakfelder mit Schreibbereich. Einspaltig ohne Zusatzspalten; nicht unterstützte Kombinationen werden erklärt und deaktiviert. |
-| [ ] | Separate Kopfzone einstellen | Ja | Ja | 18–40 mm, Standard 22 mm, Gantt-Vorlagen 24 mm; mindestens 5 mm Luft über den tatsächlichen Monatsnamen-Glyphen. Leer erhält die Altaufteilung. |
+| [ ] | Separate Kopfzone einstellen | Ja | Ja | 10–40 mm, Standard 22 mm, Gantt-Vorlagen 24 mm; Monatsnamen mittig mit gleichen Abständen oben und unten. Leer erhält die Altaufteilung. |
 | [ ] | Schreiblinien pro Tag einstellen | Nein | Ja | Keine bis drei Hilfslinien; auch in PDF und SVG. |
 | [ ] | Stil der Schreiblinien wählen | Nein | Teilw. | Gestrichelt, gepunktet oder durchgezogen in der Vorschau; PDF zeichnet durchgezogene, SVG gestrichelte Linien unabhängig von der Auswahl. |
 | [ ] | Kalenderwochen ein- und ausblenden | Nein | Ja | ISO-8601-Kalenderwochen an Montagen, links oder rechts wählbar; Wochenagenda mit unveränderter Wochenklammer. Auch in PDF und SVG. |
