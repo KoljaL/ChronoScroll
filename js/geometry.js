@@ -3,7 +3,7 @@
  * Berechnet millimetergenaue Maße für Schreibplatte, Banner und DIY-Holzgestell.
  */
 
-window.CronoGeometry = (function() {
+window.CronoGeometry = (function () {
   'use strict';
 
   function calculate(state) {
@@ -17,43 +17,37 @@ window.CronoGeometry = (function() {
     const rawWindRight = parseFloat(state.windingAllowanceRightMm ?? 0);
     const windingAllowanceLeftMm = Math.min(200, Math.max(0, Number.isFinite(rawWindLeft) ? rawWindLeft : 0));
     const windingAllowanceRightMm = Math.min(200, Math.max(0, Number.isFinite(rawWindRight) ? rawWindRight : 0));
-    
+
     // Monatspalten-Breite (exakt 1/3 der Sichtbreite)
     const bMonth = bVisible / 3;
-    
+
     const monthLayout = state.monthLayout === 'double' ? 'double' : 'single';
     const dayColumns = monthLayout === 'double' ? 2 : 1;
     const daysPerColumn = monthLayout === 'double' ? 16 : 31;
     const newMode = ['wochenagenda', 'notizatelier', 'fokus'].includes(state.designStyle);
-    const headerHeightMm = state.headerHeightMm == null
-      ? (newMode ? 22 : hVisible / (daysPerColumn + 1) * 10) : Number(state.headerHeightMm);
-    if (!Number.isFinite(headerHeightMm) ||
-        (state.headerHeightMm != null && (headerHeightMm < 18 || headerHeightMm > 40))) {
-      throw new Error('Die Kopfzone muss zwischen 18 und 40 mm hoch sein.');
+    const headerHeightMm = state.headerHeightMm == null ? (newMode ? 22 : (hVisible / (daysPerColumn + 1)) * 10) : Number(state.headerHeightMm);
+    if (!Number.isFinite(headerHeightMm) || (state.headerHeightMm != null && (headerHeightMm < 10 || headerHeightMm > 40))) {
+      throw new Error('Die Kopfzone muss zwischen 10 und 40 mm hoch sein.');
     }
-    const hDay = state.headerHeightMm == null && !newMode
-      ? hVisible / (daysPerColumn + 1) : (hVisible - headerHeightMm / 10) / daysPerColumn;
+    const hDay = state.headerHeightMm == null && !newMode ? hVisible / (daysPerColumn + 1) : (hVisible - headerHeightMm / 10) / daysPerColumn;
     const layoutError = getLayoutError(state);
     if (layoutError) throw new Error(layoutError);
 
     function getDayPosition(dayNum) {
       if (dayColumns === 1) return { column: 0, row: dayNum - 1 };
-      return dayNum <= 15
-        ? { column: 0, row: dayNum - 1 }
-        : { column: 1, row: dayNum - 16 };
+      return dayNum <= 15 ? { column: 0, row: dayNum - 1 } : { column: 1, row: dayNum - 16 };
     }
-    
+
     // Gesamte Bannerlänge für 14 Monate (Dezember Vorjahr + 12 Zieljahr + Januar Folgejahr)
-    const lTotal = (14 * bMonth) + pufferLeft + pufferRight + (windingAllowanceLeftMm + windingAllowanceRightMm) / 10;
-    
+    const lTotal = 14 * bMonth + pufferLeft + pufferRight + (windingAllowanceLeftMm + windingAllowanceRightMm) / 10;
+
     // Unterteilung für Mehrpersonen-/Familienkalender
     const subColumns = Math.max(1, Math.min(6, parseInt(state.subColumns) || 1));
     const dayColumnWidth = bMonth / dayColumns;
     const subColumnWidth = dayColumnWidth / subColumns;
 
     const separator = state.monthSeparators && state.monthSeparators[monthLayout];
-    const separatorWidthMm = separator && separator.enabled && Number.isFinite(separator.widthMm)
-      ? Math.min(20, Math.max(0, separator.widthMm)) : 0;
+    const separatorWidthMm = separator && separator.enabled && Number.isFinite(separator.widthMm) ? Math.min(20, Math.max(0, separator.widthMm)) : 0;
     const separatorWidth = separatorWidthMm / 10;
 
     function getMonthMetrics(monthIndex) {
@@ -64,8 +58,7 @@ window.CronoGeometry = (function() {
       const listWidthMm = contentWidth * 10 - notesWidthMm;
       const dateWidthMm = state.designStyle === 'kursbuch' ? 29 : 23;
       const weekWidthMm = state.designStyle === 'wochenagenda' ? 18 : 0;
-      const planningLeftMm = state.designStyle === 'gantt' || (state.designStyle === 'classic' && subColumns > 1)
-        ? 36 : dateWidthMm + weekWidthMm;
+      const planningLeftMm = state.designStyle === 'gantt' || (state.designStyle === 'classic' && subColumns > 1) ? 36 : dateWidthMm + weekWidthMm;
       return {
         leftInset,
         rightInset,
@@ -74,17 +67,17 @@ window.CronoGeometry = (function() {
         leftInsetMm: leftInset * 10,
         rightInsetMm: rightInset * 10,
         contentWidthMm: contentWidth * 10,
-        dayColumnWidthMm: contentWidth * 10 / dayColumns,
+        dayColumnWidthMm: (contentWidth * 10) / dayColumns,
         listWidthMm,
         notesWidthMm,
         dateWidthMm,
         weekWidthMm,
         planningLeftMm,
         planningWidthMm: listWidthMm / dayColumns - planningLeftMm,
-        laneWidthMm: (listWidthMm / dayColumns - planningLeftMm) / subColumns
+        laneWidthMm: (listWidthMm / dayColumns - planningLeftMm) / subColumns,
       };
     }
-    
+
     // Millimeter-Werte (für Vektor-PDF und Schnittpläne)
     const bVisibleMm = bVisible * 10;
     const hVisibleMm = hVisible * 10;
@@ -105,9 +98,9 @@ window.CronoGeometry = (function() {
     const offsetWidth = parseFloat(state.backpanelOffsetWidthMm);
     const offsetHeight = parseFloat(state.backpanelOffsetHeightMm);
     const backingBoardCm = {
-      width: bVisible + (Math.max(0, Number.isFinite(offsetWidth) ? offsetWidth : 4.0) / 10),
-      height: hVisible + (Math.max(0, Number.isFinite(offsetHeight) ? offsetHeight : 2.0) / 10),
-      thicknessMm: 4.0 // Empfehlung: 4-6 mm Multiplex / Acrylglas
+      width: bVisible + Math.max(0, Number.isFinite(offsetWidth) ? offsetWidth : 4.0) / 10,
+      height: hVisible + Math.max(0, Number.isFinite(offsetHeight) ? offsetHeight : 2.0) / 10,
+      thicknessMm: 4.0, // Empfehlung: 4-6 mm Multiplex / Acrylglas
     };
 
     return {
@@ -136,7 +129,7 @@ window.CronoGeometry = (function() {
       hDayMm,
       headerHeightMm,
       daysTopMm: headerHeightMm,
-      getDayTopMm: dayNum => headerHeightMm + getDayPosition(dayNum).row * hDayMm,
+      getDayTopMm: (dayNum) => headerHeightMm + getDayPosition(dayNum).row * hDayMm,
       pufferLeftMm,
       pufferRightMm,
       windingAllowanceLeftMm,
@@ -149,14 +142,13 @@ window.CronoGeometry = (function() {
       // DIY Wood Kit
       woodRailLengthCm,
       roundDowelLengthCm,
-      backingBoardCm
+      backingBoardCm,
     };
   }
 
   function getLayoutError(state) {
     const dedicated = ['wochenagenda', 'notizatelier', 'fokus'].includes(state.designStyle);
-    if ((dedicated || (state.designStyle === 'gantt' && state.headerHeightMm != null)) &&
-        state.monthLayout === 'double') {
+    if ((dedicated || (state.designStyle === 'gantt' && state.headerHeightMm != null)) && state.monthLayout === 'double') {
       return 'Diese Darstellung benötigt eine einspaltige Tagesliste. Bitte zuerst „1 Spalte“ wählen.';
     }
     if (dedicated && (state.subColumns ?? 1) !== 1) {
@@ -171,16 +163,16 @@ window.CronoGeometry = (function() {
     const dayNum = d.getUTCDay() || 7;
     d.setUTCDate(d.getUTCDate() + 4 - dayNum);
     const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
   }
 
   function flattenColor(color, background = '#ffffff') {
-    const parse = value => {
+    const parse = (value) => {
       const match = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(value || '');
       if (!match) throw new Error(`Ungültige Farbe: ${value}`);
       return {
-        rgb: match[1].match(/../g).map(channel => parseInt(channel, 16)),
-        alpha: match[2] ? parseInt(match[2], 16) / 255 : 1
+        rgb: match[1].match(/../g).map((channel) => parseInt(channel, 16)),
+        alpha: match[2] ? parseInt(match[2], 16) / 255 : 1,
       };
     };
     const foreground = parse(color);
@@ -189,13 +181,17 @@ window.CronoGeometry = (function() {
       const paper = base.rgb[i] * base.alpha + 255 * (1 - base.alpha);
       return Math.round(value * foreground.alpha + paper * (1 - foreground.alpha));
     });
-    return `#${rgb.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+    return `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
   }
 
   function calendarFilename(title, year) {
     const fallback = `Rollkalender-${year}`;
-    return String(title || fallback).trim()
-      .replace(/[<>:"/\\|?*\x00-\x1F]/g, '-').replace(/\s+/g, '-') || fallback;
+    return (
+      String(title || fallback)
+        .trim()
+        .replace(/[<>:"/\\|?*\x00-\x1F]/g, '-')
+        .replace(/\s+/g, '-') || fallback
+    );
   }
 
   function createQr(state, geo, dependencies = window) {
@@ -219,9 +215,12 @@ window.CronoGeometry = (function() {
     }
     const leadOutMm = geo.leadOutMm ?? geo.pufferRightMm;
     return {
-      qr, count, size, moduleSize,
+      qr,
+      count,
+      size,
+      moduleSize,
       x: geo.lTotalMm - leadOutMm + gap,
-      y: (geo.hVisibleMm - size) / 2
+      y: (geo.hVisibleMm - size) / 2,
     };
   }
 
@@ -231,6 +230,6 @@ window.CronoGeometry = (function() {
     getISOWeek,
     flattenColor,
     calendarFilename,
-    createQr
+    createQr,
   };
 })();

@@ -1042,8 +1042,8 @@
     const headerHeight = document.getElementById('input-header-height');
     if (headerHeight) headerHeight.addEventListener('change', (event) => {
       const value = event.target.value === '' ? null : Number(event.target.value);
-      if (value !== null && (!Number.isFinite(value) || value < 18 || value > 40)) {
-        alert('Die Kopfzone muss zwischen 18 und 40 mm hoch sein; leer lässt die alte Aufteilung bestehen.');
+      if (value !== null && (!Number.isFinite(value) || value < 10 || value > 40)) {
+        alert('Die Kopfzone muss zwischen 10 und 40 mm hoch sein; leer lässt die alte Aufteilung bestehen.');
         syncInputsFromState();
         return;
       }
