@@ -252,10 +252,12 @@ window.CronoCanvas = (function() {
         const paddingLeft = 6 * state.zoom;
         const contentHeight = Math.max(10 * state.fontDayScale, 8.5,
           state.showKW && day.isoWeek ? 7.5 * (state.calendarWeekTextSize || 1) : 0) * state.zoom;
+        const scale = 2 * state.zoom;
         const contentOffset = state.dayContentAlignment && state.dayContentAlignment !== 'center'
           ? window.CronoDesigns.dayContentOffset(
-          rowTopPx + (dayHeightPx - contentHeight) / 2, rowTopPx + (dayHeightPx + contentHeight) / 2,
-          rowTopPx, dayHeightPx, state.dayContentAlignment) : 0;
+          (rowTopPx + (dayHeightPx - contentHeight) / 2) / scale,
+          (rowTopPx + (dayHeightPx + contentHeight) / 2) / scale,
+          rowTopPx / scale, dayHeightPx / scale, state.dayContentAlignment) * scale : 0;
         const textY = rowTopPx + dayHeightPx / 2 + contentOffset;
         const dateStr = `${String(day.dayNum).padStart(2, '0')} ${day.dayName}`;
         ctx.fillText(dateStr, cellLeftPx + paddingLeft, textY);

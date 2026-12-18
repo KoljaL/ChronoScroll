@@ -53,6 +53,12 @@ test('only classic print layouts move event text left when moon phases are disab
       assert.ok(week && event && previous, `${designStyle} ${calendarWeekPosition}`);
       if (designStyle === 'classic') assert.ok(previous.x < event.x, `${designStyle} ${calendarWeekPosition}`);
       else assert.equal(event.x, previous.x, `${designStyle} ${calendarWeekPosition}`);
+      if (designStyle === 'classic') {
+        const day = withoutMoon.find(c => c.role === 'day');
+        const weekOff = withoutMoon.find(c => c.role === 'week');
+        const lastLeft = calendarWeekPosition === 'left' ? weekOff : day;
+        assert.ok(previous.x - (lastLeft.x + lastLeft.bounds.width) >= 2 - 1e-9);
+      }
       assert.equal(noPhase.find(c => c.role === 'event').x, event.x, `${designStyle} ${calendarWeekPosition}`);
       assert.equal(week.align, calendarWeekPosition);
       if (designStyle !== 'gantt') {
@@ -128,6 +134,36 @@ test('narrow split print rows keep week, moon and event in their own column', ()
   }
 });
 
+test('classic event text keeps at least 2 mm after the date when moon and week are disabled', () => {
+  const month = { ...months[2], days: [1, 16].map(dayNum => ({
+    dayNum, dayName: 'Di', isValid: true, holiday: { title: 'Feiertag' }
+  })) };
+  for (const monthLayout of ['single', 'double']) {
+    const current = { ...state, headerHeightMm: 24, fontFamily: 'sans', designStyle: 'classic',
+      monthLayout, showKW: false, showMoon: false };
+    const geo = geometry.calculate(current);
+    const commands = designs.monthCommands(current, geo, month, 2, 0);
+    const days = commands.filter(c => c.role === 'day');
+    const events = commands.filter(c => c.role === 'event');
+    assert.equal(days.length, 2);
+    assert.equal(events.length, 2);
+    for (let i = 0; i < days.length; i++) {
+      assert.ok(events[i].x - days[i].x - days[i].bounds.width >= 2 - 1e-9);
+    }
+  }
+});
+
+test('vertical padding is limited to the available space in a short row', () => {
+  const top = 2.8;
+  const bottom = 7.2;
+  const rowHeight = 5;
+  const topOffset = designs.dayContentOffset(top, bottom, 2.5, rowHeight, 'top');
+  const bottomOffset = designs.dayContentOffset(top, bottom, 2.5, rowHeight, 'bottom');
+  assert.ok(top + topOffset >= 2.5);
+  assert.ok(bottom + bottomOffset <= 2.5 + rowHeight);
+  assert.ok(topOffset <= 0 && bottomOffset >= 0);
+});
+
 test('classic day contents move as a bounded block in both column layouts', () => {
   const month = { ...months[2], days: [1, 16].map(dayNum => ({
     dayNum, dayName: 'Mo', isValid: true, isoWeek: 9, moonPhase: { type: 'first_quarter' },
@@ -164,11 +200,11 @@ test('classic day contents move as a bounded block in both column layouts', () =
           assert.ok(Math.abs((top[i][coordinate] - middle[i][coordinate]) - topOffset) < 1e-8);
           assert.ok(Math.abs((bottom[i][coordinate] - middle[i][coordinate]) - bottomOffset) < 1e-8);
           if (top[i].type === 'text') {
-            assert.ok(top[i].y - top[i].bounds.ascent >= rowTop);
-            assert.ok(bottom[i].y + bottom[i].bounds.descent <= rowTop + geo.hDayMm);
+            assert.ok(top[i].y - top[i].bounds.ascent >= rowTop + 1 - 1e-9);
+            assert.ok(bottom[i].y + bottom[i].bounds.descent <= rowTop + geo.hDayMm - 1 + 1e-9);
           } else if (top[i].type === 'circle') {
-            assert.ok(top[i].y - top[i].r >= rowTop);
-            assert.ok(bottom[i].y + bottom[i].r <= rowTop + geo.hDayMm);
+            assert.ok(top[i].y - top[i].r >= rowTop + 1 - 1e-9);
+            assert.ok(bottom[i].y + bottom[i].r <= rowTop + geo.hDayMm - 1 + 1e-9);
           }
         }
       }

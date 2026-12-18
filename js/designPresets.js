@@ -83,7 +83,7 @@ window.CronoDesigns = (function() {
 
   function dayContentOffset(top, bottom, rowTop, rowHeight, alignment) {
     if (alignment !== 'top' && alignment !== 'bottom') return 0;
-    const padding = Math.min(0.5, rowHeight * 0.05);
+    const padding = Math.min(1, rowHeight * 0.1, Math.max(0, (rowHeight - (bottom - top)) / 2));
     const min = rowTop + padding - top;
     const max = rowTop + rowHeight - padding - bottom;
     if (min > max) return 0;
@@ -437,7 +437,7 @@ window.CronoDesigns = (function() {
       }
       if (!lanes) {
         detailStart = style === 'classic' && !state.showMoon
-          ? occupiedEnd + 1
+          ? occupiedEnd + 2
           : Math.max(detailStart, occupiedEnd + 4);
         if (state.showMoon && day.moonPhase && detailStart <= detailEnd) {
           commands.push(...moonCommands(day.moonPhase.type, detailStart - 2.2, cy, 1.2, state.moonOpacity, background, state.paperColor)

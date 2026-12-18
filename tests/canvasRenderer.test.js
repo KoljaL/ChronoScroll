@@ -47,7 +47,7 @@ test('classic legacy preview moves event text left when moon phases are disabled
   const original = { ...day };
   Object.assign(day, { isoWeek: 9, moonPhase: { type: 'new' }, holiday: { title: 'Feiertag' } });
   try {
-    const render = (calendarWeekPosition, showMoon, dayContentAlignment = 'center') => {
+    const render = (calendarWeekPosition, showMoon, dayContentAlignment = 'center', zoom = 1) => {
       const texts = [];
       const circles = [];
       const draw = {
@@ -60,7 +60,7 @@ test('classic legacy preview moves event text left when moon phases are disabled
       const state = {
         bVisible: 42, hVisible: 32, pufferLeft: 15, pufferRight: 15, monthLayout: 'double',
         subColumns: 1, guideLinesCount: 0, viewMode: 'plate', currentMonthIndex: 0, year: 2027,
-        holidays: [], zoom: 1, lineGrid: 0.2, lineBorder: 0.6, paperColor: '#ffffff',
+        holidays: [], zoom, lineGrid: 0.2, lineBorder: 0.6, paperColor: '#ffffff',
         colorHeaderBg: '#ffffff', colorHeaderText: '#000000', colorText: '#000000',
         colorGrid: '#000000', fontFamily: 'sans', fontHeaderScale: 1, fontDayScale: 1,
         showKW: true, showMoon, showCropMarks: false, calendarWeekPosition, dayContentAlignment
@@ -79,6 +79,8 @@ test('classic legacy preview moves event text left when moon phases are disabled
     assert.ok(top.event.y < right.event.y && right.event.y < bottom.event.y);
     assert.ok(Math.abs((top.moon.y - right.moon.y) - (top.event.y - right.event.y)) < 1e-8);
     assert.ok(Math.abs((bottom.week.y - right.week.y) - (bottom.event.y - right.event.y)) < 1e-8);
+    const zoomedTop = render('right', true, 'top', 2);
+    assert.ok(Math.abs(zoomedTop.event.y / 2 - top.event.y) < 1e-8);
   } finally {
     Object.keys(day).forEach(key => delete day[key]);
     Object.assign(day, original);
