@@ -164,8 +164,8 @@ test('new modes and appended head zone round trip without migrating old full con
   }
   const url = new URL(share.createCurrentUrl(state()));
   const data = JSON.parse(Buffer.from(url.searchParams.get('config'), 'base64url'));
-  assert.equal(share.calendarSettingNames.at(-4), 'headerHeightMm');
-  data[1].pop();
+  assert.equal(share.calendarSettingNames.at(-5), 'headerHeightMm');
+  data[1].splice(-2);
   const restored = { ...state(), headerHeightMm: 22 };
   share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
   assert.equal(restored.headerHeightMm, null);
@@ -179,4 +179,20 @@ test('new modes and appended head zone round trip without migrating old full con
   const error = share.restore(`?config=${Buffer.from(JSON.stringify(invalid)).toString('base64url')}`, restored);
   assert.match(error, /nicht geladen.*Zusatzspalte/);
   assert.deepEqual(JSON.parse(JSON.stringify(restored)), before);
+});
+
+test('calendar week position round trips and old links restore the original layout', () => {
+  for (const calendarWeekPosition of ['auto', 'left', 'right']) {
+    const url = new URL(share.createCurrentUrl({ ...state(), calendarWeekPosition }));
+    const restored = { ...state(), calendarWeekPosition: 'right' };
+    share.restore(url.search, restored);
+    assert.equal(restored.calendarWeekPosition, calendarWeekPosition);
+  }
+  const url = new URL(share.createCurrentUrl({ ...state(), calendarWeekPosition: 'left' }));
+  const data = JSON.parse(Buffer.from(url.searchParams.get('config'), 'base64url'));
+  data[1].pop();
+  const restored = { ...state(), calendarWeekPosition: 'right' };
+  share.restore(`?config=${Buffer.from(JSON.stringify(data)).toString('base64url')}`, restored);
+  assert.equal(restored.calendarWeekPosition, 'auto');
+  assert.throws(() => share.createCurrentUrl({ ...state(), calendarWeekPosition: 'invalid' }), /calendarWeekPosition/);
 });

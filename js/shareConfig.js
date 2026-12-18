@@ -48,7 +48,8 @@ window.CronoShare = (function() {
     ['windingAllowanceLeftMm', number(0, 200)],
     ['windingAllowanceRightMm', number(0, 200)],
     ['cropMarkStyle', choice('none', 'corners', 'lines')],
-    ['headerHeightMm', value => value === null || number(18, 40)(value)]
+    ['headerHeightMm', value => value === null || number(18, 40)(value)],
+    ['calendarWeekPosition', choice('auto', 'left', 'right')]
   ];
   const separatorFields = [
     ['enabled', boolean], ['widthMm', number(0.1, 20)],
@@ -64,6 +65,7 @@ window.CronoShare = (function() {
         'windingAllowanceRightMm',
         'cropMarkStyle',
         'headerHeightMm',
+        'calendarWeekPosition',
       ].includes(name) && state[name] === undefined) return;
       if (!valid(state[name])) errors.push(name);
     });
@@ -139,6 +141,7 @@ window.CronoShare = (function() {
         value = state.showCropMarks ? 'corners' : 'none';
       }
       if (name === 'headerHeightMm') value = value ?? null;
+      if (name === 'calendarWeekPosition' && value === undefined) value = 'auto';
       if (name === 'year' && nextYear) value++;
       if (name === 'bannerCustomTitle' && nextYear && typeof value === 'string') {
         value = value.replace(new RegExp(`(^|[^0-9])${state.year}(?=[^0-9]|$)`, 'g'), `$1${state.year + 1}`);
@@ -201,6 +204,7 @@ window.CronoShare = (function() {
     state.windingAllowanceRightMm = 0;
     state.cropMarkStyle = state.showCropMarks ? 'corners' : 'none';
     state.headerHeightMm = null;
+    state.calendarWeekPosition = 'auto';
     fields.forEach(([name, valid], index) => {
       if (valid(data[1][index])) state[name] = data[1][index];
     });

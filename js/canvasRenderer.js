@@ -29,11 +29,10 @@ window.CronoCanvas = (function() {
   // Text kürzen, wenn Platz nicht ausreicht (Kollisionsschutz)
   function truncateTextToFit(ctx, text, maxWidthPx) {
     if (ctx.measureText(text).width <= maxWidthPx) return text;
-    let truncated = text;
-    while (truncated.length > 3 && ctx.measureText(truncated + '…').width > maxWidthPx) {
-      truncated = truncated.slice(0, -1);
-    }
-    return truncated + '…';
+    if (ctx.measureText('…').width > maxWidthPx) return '';
+    const characters = Array.from(text);
+    while (characters.length && ctx.measureText(characters.join('') + '…').width > maxWidthPx) characters.pop();
+    return characters.join('').trimEnd() + '…';
   }
 
   // Zeichnet Schnitt- und Passermarken
@@ -256,19 +255,30 @@ window.CronoCanvas = (function() {
         ctx.fillText(dateStr, cellLeftPx + paddingLeft, textY);
 
         let leftOffsetPx = paddingLeft + ctx.measureText(dateStr).width + (4 * state.zoom);
+        let rightOffsetPx = paddingLeft;
 
         // --- 6. KALENDERWOCHE (KW) BADGE AM MONTAG ---
         if (state.showKW && day.isoWeek) {
           ctx.save();
           ctx.fillStyle = state.calendarWeekTextColor || '#64748b';
           ctx.font = `bold ${7.5 * (state.calendarWeekTextSize || 1) * state.zoom}px ${baseFont}`;
-          ctx.fillText(`KW ${day.isoWeek}`, cellLeftPx + leftOffsetPx, textY);
-          leftOffsetPx += ctx.measureText(`KW ${day.isoWeek}`).width + (5 * state.zoom);
+          const weekLabel = truncateTextToFit(ctx, `KW ${day.isoWeek}`,
+            Math.max(0, dayColumnWidthPx - leftOffsetPx - rightOffsetPx));
+          const weekWidth = ctx.measureText(weekLabel).width;
+          if (state.calendarWeekPosition === 'right') {
+            ctx.textAlign = 'right';
+            ctx.fillText(weekLabel, cellLeftPx + dayColumnWidthPx - rightOffsetPx, textY);
+            rightOffsetPx += weekWidth + 5 * state.zoom;
+          } else {
+            ctx.fillText(weekLabel, cellLeftPx + leftOffsetPx, textY);
+            leftOffsetPx += weekWidth + 5 * state.zoom;
+          }
           ctx.restore();
         }
 
         // --- 7. MONDPHASEN-PIKTOGRAMM ---
-        if (state.showMoon && day.moonPhase) {
+        if (state.showMoon && day.moonPhase &&
+            leftOffsetPx + 2 * Math.min(1.2, geo.hDayMm * 0.2) * 2 * state.zoom <= dayColumnWidthPx - rightOffsetPx) {
           const scale = 2 * state.zoom;
           const background = day.holiday && day.holiday.color ? day.holiday.color
             : day.isSunday ? state.colorSundayBg || state.colorWeekendBg
@@ -287,10 +297,10 @@ window.CronoCanvas = (function() {
           ctx.textAlign = 'right';
           ctx.fillStyle = day.holiday.textColor || '#1e293b';
 
-          const maxTitleWidth = (cellLeftPx + dayColumnWidthPx - paddingLeft) - (cellLeftPx + leftOffsetPx + 4 * state.zoom);
+          const maxTitleWidth = dayColumnWidthPx - rightOffsetPx - leftOffsetPx - 4 * state.zoom;
           if (maxTitleWidth > 15 * state.zoom) {
             const safeTitle = truncateTextToFit(ctx, day.holiday.title, maxTitleWidth);
-            ctx.fillText(safeTitle, cellLeftPx + dayColumnWidthPx - paddingLeft, textY);
+            if (safeTitle) ctx.fillText(safeTitle, cellLeftPx + dayColumnWidthPx - rightOffsetPx, textY);
           }
           ctx.restore();
         }

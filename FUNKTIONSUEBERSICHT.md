@@ -59,8 +59,8 @@ Diese Einstellungen beeinflussen die Darstellung der Tageszeilen und Monatsköpf
 | [ ] | Separate Kopfzone einstellen | Ja | Ja | 18–40 mm, Standard 22 mm, Gantt-Vorlagen 24 mm; mindestens 5 mm Luft über den tatsächlichen Monatsnamen-Glyphen. Leer erhält die Altaufteilung. |
 | [ ] | Schreiblinien pro Tag einstellen | Nein | Ja | Keine bis drei Hilfslinien; auch in PDF und SVG. |
 | [ ] | Stil der Schreiblinien wählen | Nein | Teilw. | Gestrichelt, gepunktet oder durchgezogen in der Vorschau; PDF zeichnet durchgezogene, SVG gestrichelte Linien unabhängig von der Auswahl. |
-| [ ] | Kalenderwochen ein- und ausblenden | Nein | Ja | ISO-8601-Kalenderwochen an Montagen; auch in PDF und SVG. |
-| [ ] | Mondphasen ein- und ausblenden | Nein | Teilw. | Piktogramme in der Vorschau; die eigenständigen PDF- und SVG-Renderer zeichnen keine Mondphasen. |
+| [ ] | Kalenderwochen ein- und ausblenden | Nein | Ja | ISO-8601-Kalenderwochen an Montagen, links oder rechts wählbar; Wochenagenda mit unveränderter Wochenklammer. Auch in PDF und SVG. |
+| [ ] | Mondphasen ein- und ausblenden | Nein | Teilw. | Piktogramme in Vorschau und Export, soweit im Layout Platz vorhanden ist; vor Termintexten ohne Verschiebung ihres Ankers. |
 | [ ] | Schnitt- und Passermarken ein- und ausblenden | Nein | Teilw. | In Vorschau und PDF gezeichnet; SVG enthält keine entsprechenden Marken. Am Seitenrand gezeichnete Teile können abgeschnitten werden. |
 | [ ] | Textstil der Monatsköpfe wählen | Nein | Teilw. | Großbuchstaben, gemischt oder nummeriert in Vorschau und PDF; SVG verwendet immer Großbuchstaben. |
 | [ ] | Monatsköpfe ausrichten | Nein | Ja | Zentriert oder linksbündig; auch in PDF und SVG. |

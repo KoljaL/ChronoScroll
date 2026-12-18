@@ -178,20 +178,26 @@ window.CronoDesigns = (function() {
           ? colors.saturday.text
           : textColor;
       let detailStart = strip + 1;
+      let detailEnd = style === 'gantt' ? ganttGutter : w;
+      const weekOnRight = state.calendarWeekPosition === 'right' && state.showKW && day.isoWeek;
 
       if (style === 'midcentury') {
         line(cx, y, cx + w, y, 0.25 * 25.4 / 72);
         text(date + ' ' + day.dayName, cx + 2, cy, daySize, strip - 3, { textColor: dayTextColor });
         if (state.showKW && day.isoWeek) {
           const r = Math.min(3.75, h * 0.375, Math.max(0.1, (w - strip - 1) / 2));
-          circle(cx + strip + r, cy, r);
-          text(day.isoWeek, cx + strip + r, cy, Math.min(weekSize, r), 2 * r - 0.3, { align: 'center', textColor: state.calendarWeekTextColor || textColor });
-          detailStart = strip + 2 * r + 1;
+          const weekX = weekOnRight ? cx + detailEnd - r - 1 : cx + strip + r;
+          circle(weekX, cy, r);
+          text(day.isoWeek, weekX, cy, Math.min(weekSize, r), 2 * r - 0.3, { align: 'center', textColor: state.calendarWeekTextColor || textColor });
+          if (weekOnRight) detailEnd -= 2 * r + 2;
+          else detailStart = strip + 2 * r + 1;
         }
         if (day.dayNum === 1) {
-          line(cx + w - 4, cy, cx + w - 1, cy);
-          line(cx + w - 1, cy, cx + w - 2, cy - 1);
-          line(cx + w - 1, cy, cx + w - 2, cy + 1);
+          const arrowEnd = weekOnRight ? detailEnd - 1 : w - 1;
+          line(cx + arrowEnd - 3, cy, cx + arrowEnd, cy);
+          line(cx + arrowEnd, cy, cx + arrowEnd - 1, cy - 1);
+          line(cx + arrowEnd, cy, cx + arrowEnd - 1, cy + 1);
+          if (weekOnRight) detailEnd -= 4;
         }
       } else if (style === 'bauhaus') {
         const weekendBg = day.isSunday ? colors.sunday.background : colors.saturday.background;
@@ -207,7 +213,7 @@ window.CronoDesigns = (function() {
       } else if (style === 'gantt') {
         text(date + ' ' + day.dayName, cx + 1, cy, daySize, ganttDateWidth - 2, { textColor: dayTextColor });
         detailStart = ganttDateWidth + 1;
-        if (state.showKW && day.isoWeek) {
+        if (state.showKW && day.isoWeek && !weekOnRight) {
           text('KW ' + day.isoWeek, cx + detailStart, cy, weekSize,
             ganttWeekWidth - 1, { textColor: state.calendarWeekTextColor || textColor });
           detailStart += ganttWeekWidth;
@@ -236,11 +242,18 @@ window.CronoDesigns = (function() {
           strip - counterWidth - 1, { textColor: dayTextColor });
       }
 
-      if (state.showKW && day.isoWeek && style !== 'midcentury' && style !== 'gantt' && w - strip > 20) {
+      if (state.showKW && day.isoWeek && !weekOnRight && style !== 'midcentury' && style !== 'gantt' && w - strip > 20) {
         text('KW ' + day.isoWeek, cx + strip + 1, cy, weekSize, 9, { textColor: state.calendarWeekTextColor || textColor });
         detailStart += 10;
       }
-      const detailEnd = style === 'gantt' ? ganttGutter : w;
+      if (weekOnRight && style !== 'midcentury') {
+        const weekWidth = Math.min(style === 'gantt' ? ganttWeekWidth : 10, Math.max(0, detailEnd - detailStart - 1));
+        if (weekWidth > 1) {
+          text('KW ' + day.isoWeek, cx + detailEnd - 1, cy, weekSize, weekWidth - 1,
+            { align: 'right', shorten: true, textColor: state.calendarWeekTextColor || textColor });
+          detailEnd -= weekWidth;
+        }
+      }
       const hasTitle = day.holiday && day.holiday.title;
       if (state.showMoon && day.moonPhase && detailEnd - detailStart > (style === 'gantt' && hasTitle ? 14 : 9)) {
         const r = Math.min(1.2, h * 0.2);
@@ -385,30 +398,43 @@ window.CronoDesigns = (function() {
       text(label, dateX + (style === 'kursbuch' ? 10 : 2), lanes && hasEvent ? y + h * 0.28 : cy,
         daySize, dateWidth - (style === 'kursbuch' ? 11 : 3),
         { bold: style === 'midcentury', role: 'day', textColor: dayColor });
+      const dayCommand = commands[commands.length - 1];
+      let occupiedEnd = dayCommand.role === 'day' ? dayCommand.x + dayCommand.bounds.width : dateX;
       let detailStart = cx + gutter + 1;
+      let detailEnd = cx + (lanes ? gutter : listWidth) - 2;
       if (state.showKW && day.isoWeek && style !== 'wochenagenda') {
-        text(`KW ${day.isoWeek}`, lanes ? cx + dateWidth : detailStart,
-          lanes && hasEvent ? y + h * 0.28 : cy, weekSize, 14,
-          { role: 'week', textColor: contrastText(bg, state.calendarWeekTextColor || state.colorText) });
-        if (!lanes) detailStart += 15;
+        const weekOnRight = state.calendarWeekPosition === 'right';
+        const weekWidth = Math.min(14, Math.max(0, detailEnd - (lanes ? cx + dateWidth : detailStart)));
+        text(`KW ${day.isoWeek}`, weekOnRight ? detailEnd : lanes ? cx + dateWidth : detailStart,
+          lanes && hasEvent ? y + h * 0.28 : cy, weekSize, weekWidth,
+          { align: weekOnRight ? 'right' : 'left', role: 'week',
+            textColor: contrastText(bg, state.calendarWeekTextColor || state.colorText) });
+        if (!lanes) {
+          if (weekOnRight) detailEnd -= weekWidth + 1;
+          else {
+            const weekCommand = commands[commands.length - 1];
+            if (weekCommand.role === 'week') occupiedEnd = Math.max(occupiedEnd, weekCommand.x + weekCommand.bounds.width);
+            detailStart += weekWidth + 1;
+          }
+        }
       }
       if (style === 'fokus') {
         const box = Math.min(4, h - 2);
         rect(detailStart, cy - box / 2, box, box, { role: 'checkbox' });
+        occupiedEnd = Math.max(occupiedEnd, detailStart + box);
         detailStart += box + 3;
         line(detailStart, y + h - 1.5, cx + listWidth - 2, y + h - 1.5, state.lineGrid, { role: 'writing' });
       }
-      if (state.showMoon && day.moonPhase) {
-        const moonX = lanes ? null : detailStart + 1.2;
-        if (moonX !== null) {
-          commands.push(...moonCommands(day.moonPhase.type, moonX, cy, 1.2, state.moonOpacity, background, state.paperColor));
-          detailStart += 4;
+      if (!lanes) {
+        detailStart = Math.max(detailStart, occupiedEnd + 4);
+        if (state.showMoon && day.moonPhase && detailStart <= detailEnd) {
+          commands.push(...moonCommands(day.moonPhase.type, detailStart - 2.2, cy, 1.2, state.moonOpacity, background, state.paperColor));
         }
       }
       if (hasEvent) {
         const eventTitle = day.events?.length > 1 ? `[${day.events.length}] ${day.holiday.title}` : day.holiday.title;
         text(eventTitle, lanes ? cx + 2 : detailStart, lanes ? y + h * 0.78 : cy,
-          detailSize, lanes ? gutter - 4 : cx + listWidth - detailStart - 2,
+          detailSize, lanes ? gutter - 4 : detailEnd - detailStart,
           { role: 'event', textColor: contrastText(bg, day.holiday.textColor || state.colorText) });
       }
       if (!lanes && style !== 'fokus' && !hasEvent) {

@@ -73,6 +73,7 @@
     monthHeaderTextSize: 1.0,
     calendarWeekTextColor: '#64748b',
     calendarWeekTextSize: 1.0,
+    calendarWeekPosition: 'auto',
     moonOpacity: 0.89,
 
     fontFamily: 'sans',
@@ -545,6 +546,7 @@
     setVal('input-month-header-text-size', state.monthHeaderTextSize);
     setColor('input-calendar-week-text-color', state.calendarWeekTextColor);
     setVal('input-calendar-week-text-size', state.calendarWeekTextSize);
+    setVal('select-calendar-week-position', state.calendarWeekPosition ?? 'auto');
     setVal('input-moon-opacity', state.moonOpacity);
 
     // Stil
@@ -604,6 +606,7 @@
     setDisabled('checkbox-month-separator-header', !sep.enabled);
     setDisabled('input-calendar-week-text-color', !state.showKW);
     setDisabled('input-calendar-week-text-size', !state.showKW);
+    setDisabled('select-calendar-week-position', !state.showKW || state.designStyle === 'wochenagenda');
     setDisabled('input-moon-opacity', !state.showMoon);
     const dedicated = ['wochenagenda', 'notizatelier', 'fokus'].includes(state.designStyle);
     setDisabled('select-month-layout', dedicated || (state.designStyle === 'gantt' && state.headerHeightMm != null));
@@ -1140,6 +1143,11 @@
       state.showKW = e.target.checked;
       syncDependentControls();
       if (window.CronoBlossomColorPicker) window.CronoBlossomColorPicker.sync();
+      renderPreview();
+    });
+    const weekPosition = document.getElementById('select-calendar-week-position');
+    if (weekPosition) weekPosition.addEventListener('change', (e) => {
+      state.calendarWeekPosition = e.target.value;
       renderPreview();
     });
     document.getElementById('checkbox-show-moon').addEventListener('change', (e) => {

@@ -278,6 +278,67 @@ test('transparent event colors and moon phases reach PDF and SVG', () => {
   assert.ok(!svg.includes('<circle'));
 });
 
+test('classic PDF and SVG place weeks on either side without moving an event when the moon is toggled', () => {
+  const months = createMonths();
+  Object.assign(months[0].days[0], {
+    isoWeek: 9, moonPhase: { type: 'new' },
+    holiday: { title: 'Feiertag & Termin', color: '#ffffff' }
+  });
+  let doc;
+  let svg;
+  class JsPdf {
+    constructor() {
+      doc = this;
+      this.texts = [];
+      this.circles = [];
+      this.internal = { pageSize: { getWidth: () => 2260, getHeight: () => 320 } };
+    }
+    setProperties() {} setFillColor() {} rect() {} line() {} setLineWidth() {}
+    setDrawColor() {} setTextColor() {} setFont() {} setFontSize() {} setLineDashPattern() {}
+    circle(x, y, radius) { this.circles.push({ x, radius }); }
+    getTextWidth(text) { return String(text).length; }
+    text(value, x, y, options) { this.texts.push({ value, x, options }); }
+    save() {}
+  }
+  const context = {
+    window: { jspdf: { jsPDF: JsPdf }, CronoHolidays: { get14MonthsData: () => months },
+      CronoFonts: { registerPdfFont: () => 'sans' } },
+    Blob: class { constructor(parts) { svg = parts.join(''); } },
+    URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} },
+    document: { body: { appendChild() {}, removeChild() {} }, createElement: () => ({ click() {} }) }
+  };
+  vm.createContext(context);
+  for (const file of ['geometry.js', 'designPresets.js', 'pdfExport.js', 'svgExport.js']) {
+    vm.runInContext(fs.readFileSync(path.join(root, 'js', file), 'utf8'), context);
+  }
+  for (const monthLayout of ['single', 'double']) {
+    const render = (calendarWeekPosition, showMoon) => {
+      const current = { ...createState(monthLayout), qrEnabled: false, showKW: true, showMoon, calendarWeekPosition };
+      context.window.CronoPDF.exportPlotterPDF(current);
+      const result = { week: doc.texts.find(t => t.value === 'KW 9'),
+        event: doc.texts.find(t => t.value.startsWith('Feiertag')), moon: doc.circles[0] };
+      context.window.CronoVector.exportSVG(current);
+      result.svg = svg;
+      return result;
+    };
+    const left = render('left', true);
+    const right = render('right', true);
+    const noMoon = render('right', false);
+    assert.ok(right.week.x > left.week.x);
+    assert.equal(right.event.x, noMoon.event.x);
+    assert.ok(right.moon.x + right.moon.radius < right.event.x);
+    assert.match(left.svg, /class="kw-text">KW 9/);
+    assert.match(right.svg, /text-anchor="end" class="kw-text">KW 9/);
+    const eventAnchor = output => {
+      const match = output.match(/<svg x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]*><text x="[\d.]+"[^>]*class="holiday-text">/);
+      assert.ok(match);
+      return Number(match[1]) + Number(match[2]);
+    };
+    assert.ok(nearlyEqual(eventAnchor(right.svg), eventAnchor(noMoon.svg)));
+    assert.match(right.svg, /Feiertag &amp; Termin/);
+  }
+});
+
 test('PDF and SVG reserve and paint the same separators for both layouts', () => {
   for (const monthLayout of ['single', 'double']) {
     for (const header of [false, true]) {

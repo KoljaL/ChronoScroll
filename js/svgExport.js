@@ -7,6 +7,19 @@
 window.CronoVector = (function() {
   'use strict';
 
+  function escapeText(value) {
+    return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+
+  function fitText(value, width, measure) {
+    if (measure(value) <= width) return value;
+    if (measure('…') > width) return '';
+    const characters = Array.from(value);
+    while (characters.length && measure(characters.join('') + '…') > width) characters.pop();
+    return characters.join('').trimEnd() + '…';
+  }
+
   function exportSVG(state) {
     const geo = window.CronoGeometry.calculate(state);
     const design = window.CronoDesigns && window.CronoDesigns.active(state);
@@ -116,23 +129,45 @@ window.CronoVector = (function() {
           const textY = rowTopMm + (geo.hDayMm / 2) + 0.9;
           svg.push(`  <text x="${cellLeftMm + 2.5}" y="${textY}" class="${tCls}">${String(day.dayNum).padStart(2,'0')} ${day.dayName}</text>`);
 
+          let leftOffsetMm = 13;
+          let rightOffsetMm = 2.5;
+          const measure = (value, size, bold) => window.CronoFonts && window.CronoFonts.measureTextMm
+            ? window.CronoFonts.measureTextMm(value, size, 'sans', bold).width
+            : Array.from(value).length * size;
           if (state.showKW && day.isoWeek) {
-            svg.push(`  <text x="${cellLeftMm + 13}" y="${textY}" class="kw-text">KW ${day.isoWeek}</text>`);
+            const size = 2 * (state.calendarWeekTextSize || 1);
+            const available = Math.max(0, dayColumnWidthMm - leftOffsetMm - rightOffsetMm);
+            const label = fitText(`KW ${day.isoWeek}`, available, value => measure(value, size, true));
+            const width = Math.min(available, Math.max(10, measure(label, size, true) + 1));
+            if (state.calendarWeekPosition === 'right') {
+              svg.push(`  <text x="${cellLeftMm + dayColumnWidthMm - rightOffsetMm}" y="${textY}" text-anchor="end" class="kw-text">${escapeText(label)}</text>`);
+              rightOffsetMm += width;
+            } else {
+              svg.push(`  <text x="${cellLeftMm + leftOffsetMm}" y="${textY}" class="kw-text">${escapeText(label)}</text>`);
+              leftOffsetMm += width;
+            }
           }
 
-          if (state.showMoon && day.moonPhase) {
+          if (state.showMoon && day.moonPhase &&
+              leftOffsetMm + 2 * Math.min(1.2, geo.hDayMm * 0.2) <= dayColumnWidthMm - rightOffsetMm) {
             const background = day.holiday && day.holiday.color ? day.holiday.color
               : day.isSunday ? state.colorSundayBg || state.colorWeekendBg
                 : day.isSaturday ? state.colorSaturdayBg || state.colorWeekendBg : null;
             const radius = Math.min(1.2, geo.hDayMm * 0.2);
-            const moonX = cellLeftMm + (state.showKW && day.isoWeek ? 23 : 13) + radius;
+            const moonX = cellLeftMm + leftOffsetMm + radius;
             svg.push(...window.CronoDesigns.svgCommands(window.CronoDesigns.moonCommands(
               day.moonPhase.type, moonX, rowTopMm + geo.hDayMm / 2,
               radius, state.moonOpacity, background, state.paperColor), designFont ? designFont.family : 'sans-serif'));
+            leftOffsetMm += 2 * radius + 1;
           }
 
           if (day.holiday && day.holiday.title) {
-            svg.push(`  <text x="${cellLeftMm + dayColumnWidthMm - 2.5}" y="${textY}" class="holiday-text">${day.holiday.title}</text>`);
+            const width = dayColumnWidthMm - rightOffsetMm - leftOffsetMm - 1;
+            const title = fitText(day.holiday.title, width, value => measure(value, 2.1, false));
+            if (title) {
+              const x = cellLeftMm + dayColumnWidthMm - rightOffsetMm;
+              svg.push(`  <svg x="${x - width}" y="${rowTopMm}" width="${width}" height="${geo.hDayMm}" overflow="hidden"><text x="${width}" y="${textY - rowTopMm}" class="holiday-text">${escapeText(title)}</text></svg>`);
+            }
           }
         }
       });

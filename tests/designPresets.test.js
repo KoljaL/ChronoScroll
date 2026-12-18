@@ -32,6 +32,98 @@ test('moon shapes share the selected opacity and disappear at zero opacity', () 
   assert.equal(coloredPaper[0].fillColor, '#642b74');
 });
 
+test('week position and moon preserve the event anchor in print layouts', () => {
+  const month = {
+    ...months[2],
+    days: [{ dayNum: 1, dayName: 'Mo', isValid: true, isoWeek: 9,
+      moonPhase: { type: 'new' }, holiday: { title: 'Sehr langer Feiertag mit weiteren Terminen' } }]
+  };
+  for (const designStyle of ['classic', 'midcentury', 'bauhaus', 'gantt', 'zen', 'kursbuch', 'notizatelier', 'fokus']) {
+    for (const calendarWeekPosition of ['left', 'right']) {
+      const current = { ...state, bVisible: 42, headerHeightMm: 24, fontFamily: 'sans',
+        designStyle, calendarWeekPosition, showMoon: true };
+      const geo = geometry.calculate(current);
+      const withMoon = designs.monthCommands(current, geo, month, 2, 0);
+      const withoutMoon = designs.monthCommands({ ...current, showMoon: false }, geo, month, 2, 0);
+      const week = withMoon.find(c => c.role === 'week');
+      const event = withMoon.find(c => c.role === 'event');
+      const previous = withoutMoon.find(c => c.role === 'event');
+      assert.ok(week && event && previous, `${designStyle} ${calendarWeekPosition}`);
+      assert.equal(event.x, previous.x, `${designStyle} ${calendarWeekPosition}`);
+      assert.equal(week.align, calendarWeekPosition);
+      if (designStyle !== 'gantt') {
+        const moon = withMoon.find(c => c.type === 'circle');
+        const day = withMoon.find(c => c.role === 'day');
+        assert.ok(moon, designStyle);
+        assert.ok(day.x + day.bounds.width <= moon.x - moon.r, designStyle);
+        assert.ok(moon.x + moon.r <= event.x, designStyle);
+        if (calendarWeekPosition === 'left') assert.ok(week.x + week.bounds.width <= moon.x - moon.r, designStyle);
+        assert.ok(event.x + event.bounds.width <= (calendarWeekPosition === 'right' ? week.x - week.bounds.width : geo.getMonthMetrics(2).listWidthMm) + 1e-9, designStyle);
+      }
+    }
+  }
+});
+
+test('weekly agenda keeps its week brackets regardless of position setting', () => {
+  const current = { ...state, designStyle: 'wochenagenda', headerHeightMm: 24, fontFamily: 'sans' };
+  const geo = geometry.calculate(current);
+  const weeks = position => designs.monthCommands({ ...current, calendarWeekPosition: position }, geo, months[2], 2, 0)
+    .filter(c => c.role === 'week' || c.role === 'week-bracket');
+  assert.deepEqual(weeks('left'), weeks('right'));
+});
+
+test('week position works in legacy designs and both day-column layouts', () => {
+  const month = { ...months[2], days: [{
+    dayNum: 1, dayName: 'Mo', isValid: true, isoWeek: 9,
+    moonPhase: { type: 'new' }, holiday: { title: 'Feiertag' }
+  }] };
+  for (const designStyle of designs.styles) {
+    for (const monthLayout of ['single', 'double']) {
+      const current = { ...state, designStyle, monthLayout, showMoon: true };
+      const geo = geometry.calculate(current);
+      const commands = position => designs.monthCommands({ ...current, calendarWeekPosition: position }, geo, month, 2, 0);
+      const week = list => list.find(c => c.type === 'text' && (c.value === 'KW 9' || c.value === '9'));
+      const left = commands('left');
+      const right = commands('right');
+      assert.ok(week(right).x > week(left).x, `${designStyle} ${monthLayout}`);
+      const event = right.find(c => c.type === 'text' && c.value === 'Feiertag');
+      const moon = right.find(c => c.type === 'circle' && c.fill);
+      if (event && moon && designStyle !== 'midcentury') {
+        assert.ok(moon.x + moon.r <= event.x - event.maxWidth, `${designStyle} ${monthLayout}`);
+      }
+    }
+  }
+});
+
+test('narrow split print rows keep week, moon and event in their own column', () => {
+  const month = { ...months[2], days: [1, 16].map(dayNum => ({
+    dayNum, dayName: 'Mo', isValid: true, isoWeek: 9, moonPhase: { type: 'new' },
+    holiday: { title: 'Sehr langer Feiertagsname' }
+  })) };
+  for (const calendarWeekPosition of ['left', 'right']) {
+    const current = { ...state, bVisible: 30, headerHeightMm: 24, fontFamily: 'sans',
+      designStyle: 'classic', monthLayout: 'double', calendarWeekPosition, showMoon: true };
+    const geo = geometry.calculate(current);
+    const commands = designs.monthCommands(current, geo, month, 2, 0);
+    const off = designs.monthCommands({ ...current, showMoon: false }, geo, month, 2, 0);
+    for (let column = 0; column < 2; column++) {
+      const start = column * geo.getMonthMetrics(2).listWidthMm / 2;
+      const end = start + geo.getMonthMetrics(2).listWidthMm / 2;
+      const pick = (list, role) => list.find(c => c.role === role && c.x >= start && c.x < end);
+      const week = pick(commands, 'week');
+      const event = pick(commands, 'event');
+      const previous = pick(off, 'event');
+      const moon = commands.find(c => c.type === 'circle' && c.x >= start && c.x < end);
+      assert.ok(week && event && previous && moon);
+      assert.equal(event.x, previous.x);
+      assert.ok(moon.x - moon.r >= start && moon.x + moon.r <= event.x);
+      assert.ok(event.x + event.bounds.width <= end);
+      if (calendarWeekPosition === 'right') assert.ok(event.x + event.bounds.width <= week.x - week.bounds.width);
+      else assert.ok(week.x + week.bounds.width <= moon.x - moon.r);
+    }
+  }
+});
+
 test('all special designs apply header and calendar-week controls', () => {
   const geo = geometry.calculate(state);
   const month = {

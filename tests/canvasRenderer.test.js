@@ -42,6 +42,44 @@ const context = {
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/canvasRenderer.js'), 'utf8'), context);
 
+test('classic preview positions the week and keeps the event anchor when the moon is toggled', () => {
+  const day = months[0].days[0];
+  const original = { ...day };
+  Object.assign(day, { isoWeek: 9, moonPhase: { type: 'new' }, holiday: { title: 'Feiertag' } });
+  try {
+    const render = (calendarWeekPosition, showMoon) => {
+      const texts = [];
+      const circles = [];
+      const draw = {
+        save() {}, restore() {}, scale() {}, fillRect() {}, strokeRect() {}, setLineDash() {},
+        beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fill() {},
+        arc(x, y, radius) { circles.push({ x, radius }); },
+        fillText(value, x) { texts.push({ value, x }); },
+        measureText(value) { return { width: String(value).length * 6 }; }
+      };
+      const state = {
+        bVisible: 42, hVisible: 32, pufferLeft: 15, pufferRight: 15, monthLayout: 'double',
+        subColumns: 1, guideLinesCount: 0, viewMode: 'plate', currentMonthIndex: 0, year: 2027,
+        holidays: [], zoom: 1, lineGrid: 0.2, lineBorder: 0.6, paperColor: '#ffffff',
+        colorHeaderBg: '#ffffff', colorHeaderText: '#000000', colorText: '#000000',
+        colorGrid: '#000000', fontFamily: 'sans', fontHeaderScale: 1, fontDayScale: 1,
+        showKW: true, showMoon, showCropMarks: false, calendarWeekPosition
+      };
+      context.window.CronoCanvas.render({ style: {}, getContext: () => draw }, { style: {} }, state);
+      return { week: texts.find(t => t.value === 'KW 9'), event: texts.find(t => t.value === 'Feiertag'), moon: circles[0] };
+    };
+    const left = render('left', true);
+    const right = render('right', true);
+    const withoutMoon = render('right', false);
+    assert.ok(right.week.x > left.week.x);
+    assert.equal(right.event.x, withoutMoon.event.x);
+    assert.ok(right.moon.x + right.moon.radius < right.event.x);
+  } finally {
+    Object.keys(day).forEach(key => delete day[key]);
+    Object.assign(day, original);
+  }
+});
+
 test('date hit-testing follows both day columns in the double-column layout', () => {
   const state = {
     bVisible: 42,

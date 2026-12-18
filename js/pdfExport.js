@@ -282,17 +282,32 @@ window.CronoPDF = (function() {
           doc.text(dayLabel, cellLeftMm + 2.5, textYMm);
 
           let leftOffsetMm = 2.5 + (doc.getTextWidth(dayLabel)) + 1.5;
+          let rightOffsetMm = 2.5;
 
           // Kalenderwoche (KW) am Montag
           if (state.showKW && day.isoWeek) {
             doc.setFont(baseFont, 'bold');
             doc.setFontSize(6.5 * (state.calendarWeekTextSize || 1));
             doc.setTextColor(...hexToRgb(state.calendarWeekTextColor || '#64748b', cellBackground));
-            doc.text(`KW ${day.isoWeek}`, cellLeftMm + leftOffsetMm, textYMm);
-            leftOffsetMm += doc.getTextWidth(`KW ${day.isoWeek}`) + 1.5;
+            let weekLabel = `KW ${day.isoWeek}`;
+            const availableWidth = Math.max(0, dayColumnWidthMm - leftOffsetMm - rightOffsetMm);
+            if (doc.getTextWidth(weekLabel) > availableWidth) {
+              const characters = Array.from(weekLabel);
+              while (characters.length && doc.getTextWidth(characters.join('') + '…') > availableWidth) characters.pop();
+              weekLabel = doc.getTextWidth('…') <= availableWidth ? characters.join('').trimEnd() + '…' : '';
+            }
+            const weekWidth = doc.getTextWidth(weekLabel);
+            if (state.calendarWeekPosition === 'right') {
+              doc.text(weekLabel, cellLeftMm + dayColumnWidthMm - rightOffsetMm, textYMm, { align: 'right' });
+              rightOffsetMm += weekWidth + 1.5;
+            } else {
+              doc.text(weekLabel, cellLeftMm + leftOffsetMm, textYMm);
+              leftOffsetMm += weekWidth + 1.5;
+            }
           }
 
-          if (state.showMoon && day.moonPhase) {
+          if (state.showMoon && day.moonPhase &&
+              leftOffsetMm + 2 * Math.min(1.2, geo.hDayMm * 0.2) <= dayColumnWidthMm - rightOffsetMm) {
             const radius = Math.min(1.2, geo.hDayMm * 0.2);
             window.CronoDesigns.drawPdf(doc, window.CronoDesigns.moonCommands(
               day.moonPhase.type, cellLeftMm + leftOffsetMm + radius,
@@ -307,13 +322,14 @@ window.CronoPDF = (function() {
             doc.setTextColor(30, 41, 59);
 
             let title = day.holiday.title;
-            const maxTitleWidthMm = dayColumnWidthMm - leftOffsetMm - 6;
+            const maxTitleWidthMm = dayColumnWidthMm - leftOffsetMm - rightOffsetMm - 3.5;
             if (maxTitleWidthMm > 10) {
-              while (title.length > 3 && doc.getTextWidth(title + '…') > maxTitleWidthMm) {
-                title = title.slice(0, -1);
+              if (doc.getTextWidth(title) > maxTitleWidthMm) {
+                const characters = Array.from(title);
+                while (characters.length && doc.getTextWidth(characters.join('') + '…') > maxTitleWidthMm) characters.pop();
+                title = doc.getTextWidth('…') <= maxTitleWidthMm ? characters.join('').trimEnd() + '…' : '';
               }
-              if (title !== day.holiday.title) title += '…';
-              doc.text(title, cellLeftMm + dayColumnWidthMm - 2.5, textYMm, { align: 'right' });
+              if (title) doc.text(title, cellLeftMm + dayColumnWidthMm - rightOffsetMm, textYMm, { align: 'right' });
             }
           }
         }
