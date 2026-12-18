@@ -130,7 +130,6 @@ window.CronoPDF = (function() {
     const paper = state.paperColor || '#ffffff';
     const gridRgb = hexToRgb(state.colorGrid, paper);
     const textRgb = hexToRgb(state.colorText, paper);
-    const borderRgb = hexToRgb(design ? state.colorText : state.colorBorder || '#0f172a', paper);
     const paperRgb = hexToRgb(state.paperColor || '#ffffff');
 
     // 1. Hintergrund für gesamtes Banner
@@ -371,11 +370,6 @@ window.CronoPDF = (function() {
     }
 
     if (preview) {
-      if (state.designStyle !== 'zen') {
-        doc.setLineWidth(state.lineBorder);
-        doc.setDrawColor(...borderRgb);
-        doc.rect(0, 0, geo.bVisibleMm, geo.hVisibleMm, 'D');
-      }
       return;
     }
 
@@ -406,12 +400,7 @@ window.CronoPDF = (function() {
       }
     }
 
-    // --- 5. AUSSENRAHMEN ---
-    doc.setLineWidth(state.lineBorder);
-    doc.setDrawColor(borderRgb[0], borderRgb[1], borderRgb[2]);
-    if (state.designStyle !== 'zen') doc.rect(0, 0, geo.lTotalMm, geo.hVisibleMm, 'D');
-
-    // --- 6. SCHNEIDEMARKEN ---
+    // --- 5. SCHNEIDEMARKEN ---
     const cropStyle = ['none', 'corners', 'lines'].includes(state.cropMarkStyle)
       ? state.cropMarkStyle
       : (state.showCropMarks ? 'corners' : 'none');

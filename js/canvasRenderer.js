@@ -415,14 +415,6 @@ window.CronoCanvas = (function() {
       }
       drawMonthSeparators(ctx, geo, state, state.currentMonthIndex, 3, 0, monthWidthPx, dayHeightPx, targetHeightPx);
 
-      // Außenrahmen
-      if (state.designStyle !== 'zen') {
-        ctx.strokeStyle = design ? state.colorText : state.colorBorder || '#0f172a';
-        ctx.lineWidth = window.CronoDesigns && window.CronoDesigns.printLayout(state)
-          ? state.lineBorder * state.zoom * 2 : Math.max(2, state.lineBorder * state.zoom * 2);
-        ctx.strokeRect(0, 0, targetWidthPx, targetHeightPx);
-      }
-
       // Schnittmarken
       if (cropStyle === 'corners') {
         const cropColor = design ? state.colorText : design;
@@ -529,14 +521,6 @@ window.CronoCanvas = (function() {
         }
       } else {
         drawCoverageQr(ctx, state, geo, 2 * state.zoom);
-      }
-
-      // Außenrahmen
-      if (state.designStyle !== 'zen') {
-        ctx.strokeStyle = design ? state.colorText : state.colorBorder || '#0f172a';
-        ctx.lineWidth = window.CronoDesigns && window.CronoDesigns.printLayout(state)
-          ? state.lineBorder * state.zoom * 2 : Math.max(2, state.lineBorder * state.zoom * 2);
-        ctx.strokeRect(0, 0, targetWidthPx, targetHeightPx);
       }
 
       // Schnittmarken

@@ -188,6 +188,7 @@ test('SVG and PDF export support cropMarkStyle lines and legacy showCropMarks fa
   });
 
   assert.ok(exportedSvg.includes('stroke-dasharray="1.5,1"'));
+  assert.doesNotMatch(exportedSvg, /<rect x="0" y="0" width="[^"]+" height="[^"]+"[^>]*stroke=/);
 });
 
 test('CAD schema includes tolerance defaults and preserves legacy rodCutLength when tolerances are omitted', () => {

@@ -5,11 +5,12 @@ PDF-PANORAMA & PLOTTER-MONTAGE SKRIPT (macOS)
 ================================================================================
 
 WAS MACHT DIESES SKRIPT?
-1. Öffnet einen nativen macOS-Finder-Auswahldialog, in dem du mehrere PDF-Dateien
-   gleichzeitig markieren kannst (mit gedrückter Cmd- oder Shift-Taste).
+1. Verwendet die im Terminal angegebenen PDFs oder öffnet einen nativen
+   macOS-Finder-Auswahldialog für die Mehrfachauswahl.
 2. Liest die exakten Seitenmaße jeder gewählten Datei automatisch aus.
-3. Platziert alle PDFs nebeneinander auf einer neuen, großen Seite und lässt
-   zwischen den Dateien einen konfigurierbaren Spalt (Standard: 1,0 mm).
+3. Platziert die PDFs entlang ihrer kurzen Seite nebeneinander, ohne sie zu
+   skalieren, und lässt dazwischen einen Spalt (Standard: 1,0 mm). Die
+   Gesamtbreite darf 950 mm nicht überschreiten.
 4. Zeichnet in die Mitte jedes Spalts alle 50 cm eine sehr feine, kaum
    sichtbare Schnittmarke (als Schneidehilfe nach dem Plotten).
 5. Übernimmt die Dokument-Metadaten (Titel, Autor etc.) aus der ersten Datei.
@@ -19,21 +20,24 @@ WAS MACHT DIESES SKRIPT?
 
 VORAUSSETZUNGEN & INSTALLATION (im macOS-Terminal ausführen):
 - Python 3 (auf macOS vorhanden oder via 'brew install python')
-- Benötigte Python-Bibliotheken:
-    pip3 install pypdf reportlab
+- Virtuelle Umgebung mit den benötigten Python-Bibliotheken:
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install pypdf reportlab
 - Optional (nur nötig, wenn der Parameter '--outline' genutzt wird):
     brew install ghostscript
 
 ANWENDUNG IM TERMINAL:
-- Für schnelle Aufrufe direkt über das Terminal:
-    chmod +x merge_pdfs.py
-- Standard (Schriften bleiben eingebettet):
-    python3 merge_pdfs.py
+- Mit Finder-Auswahldialog:
+    python3 merge.py
+- Mit Dateien in der gewünschten Reihenfolge (Schriften bleiben eingebettet):
+    python3 merge.py teil1.pdf teil2.pdf teil3.pdf
 - Für Plotter-Druck (Schriften werden in Vektorpfade umgewandelt):
-    python3 merge_pdfs.py --outline
+    python3 merge.py --outline teil1.pdf teil2.pdf teil3.pdf
 ================================================================================
 """
 
+import argparse
 import io
 import os
 import subprocess
@@ -47,7 +51,8 @@ from reportlab.pdfgen import canvas
 OUTPUT_FILENAME = 'gesamt_druckfertig.pdf'  # Name der fertigen Zieldatei
 
 GAP_MM = 1.0              # Abstand/Spalt zwischen den einzelnen PDFs in Millimetern
-MARK_INTERVAL_CM = 50.0   # Vertikaler Abstand der Schnittmarken in Zentimetern
+MAX_WIDTH_MM = 950.0      # Maximale Breite quer zur langen Seite
+MARK_INTERVAL_CM = 50.0   # Abstand der Schnittmarken entlang der langen Seite
 MARK_LENGTH_MM = 4.0      # Gesamtlänge einer einzelnen Schnittmarke in Millimetern
 MARK_GRAY = 0.85          # Grauwert der Marken: 0.0 = Schwarz, 0.85 = Hellgrau, 1.0 = Weiß
 # ==============================================================================
@@ -86,7 +91,7 @@ def select_pdfs_via_macos_dialog():
         return []
 
 
-def create_marks_overlay(width_pt, height_pt, gap_centers_x):
+def create_marks_overlay(width_pt, height_pt, gap_centers_y):
     """
     Erzeugt eine transparente PDF-Seite in der Zielgröße und zeichnet mittig
     in jedem Spalt alle 50 cm eine feine, hellgraue Schnittmarke.
@@ -100,14 +105,13 @@ def create_marks_overlay(width_pt, height_pt, gap_centers_x):
     interval_pt = MARK_INTERVAL_CM * CM_TO_PT
     half_len_pt = (MARK_LENGTH_MM * MM_TO_PT) / 2.0
 
-    for x in gap_centers_x:
-        y = 0.0
-        # Schleife von unten (0 cm) bis zum oberen Rand des Dokuments
-        while y <= height_pt + 1.0:
-            y_start = max(0.0, y - half_len_pt)
-            y_end = min(height_pt, y + half_len_pt)
-            c.line(x, y_start, x, y_end)
-            y += interval_pt
+    for y in gap_centers_y:
+        x = 0.0
+        while x <= width_pt + 1.0:
+            x_start = max(0.0, x - half_len_pt)
+            x_end = min(width_pt, x + half_len_pt)
+            c.line(x_start, y, x_end, y)
+            x += interval_pt
 
     c.save()
     packet.seek(0)
@@ -115,19 +119,29 @@ def create_marks_overlay(width_pt, height_pt, gap_centers_x):
 
 
 def main():
-    # Prüfen, ob das Skript mit dem Flag '--outline' gestartet wurde
-    convert_to_outlines = '--outline' in sys.argv
+    parser = argparse.ArgumentParser(description="PDFs unskaliert für den Plotter nebeneinander anordnen.")
+    parser.add_argument('--outline', action='store_true', help="Schriften mit Ghostscript in Pfade umwandeln")
+    parser.add_argument('files', nargs='*', help="PDF-Dateien in der gewünschten Reihenfolge")
+    args = parser.parse_args()
+    convert_to_outlines = args.outline
 
-    # 1. Dateien über den macOS-Finder-Dialog auswählen
-    print("Öffne macOS-Dateiauswahl...")
-    files = select_pdfs_via_macos_dialog()
+    # 1. Terminalargumente verwenden oder Dateien über den Finder auswählen
+    files = args.files
+    if not files:
+        print("Öffne macOS-Dateiauswahl...")
+        files = select_pdfs_via_macos_dialog()
+        files.sort()
 
     if not files:
         print("Auswahl abgebrochen oder keine Dateien gewählt. Skript beendet.")
         sys.exit(0)
 
-    # Dateien alphabetisch sortieren, damit die Reihenfolge im Finder (z. B. teil1, teil2, teil3) stimmt
-    files.sort()
+    output_dir = os.path.dirname(files[0])
+    final_output_path = os.path.join(output_dir, OUTPUT_FILENAME)
+    temp_output_path = os.path.join(output_dir, "temp_" + OUTPUT_FILENAME)
+    output_paths = [final_output_path, temp_output_path] if convert_to_outlines else [final_output_path]
+    if any(os.path.realpath(f) == os.path.realpath(output) for f in files for output in output_paths):
+        parser.error("Die Ausgabedatei darf nicht gleichzeitig eine Eingabedatei sein.")
 
     print(f"{len(files)} Datei(en) ausgewählt:")
     for f in files:
@@ -135,51 +149,55 @@ def main():
 
     # 2. PDFs einlesen und jeweils die erste Seite laden
     readers = [PdfReader(f) for f in files]
-    pages = [r.pages[0] for r in readers]
+    source_writer = PdfWriter()
+    pages = [source_writer.add_page(r.pages[0]) for r in readers]
+    for page in pages:
+        if page.rotation:
+            page.transfer_rotation_to_content()
+        if page.mediabox.height > page.mediabox.width:
+            page.rotate(90)
+            page.transfer_rotation_to_content()
 
     gap_pt = GAP_MM * MM_TO_PT
 
-    # 3. Neue Gesamtgröße dynamisch berechnen
-    # Gesamtbreite = Summe aller Einzelbreiten + (Anzahl der Spalten * Spaltbreite)
-    total_width_pt = sum(float(p.mediabox.width) for p in pages) + gap_pt * (len(pages) - 1)
-    max_height_pt = max(float(p.mediabox.height) for p in pages)
+    # 3. Lange PDF-Seiten bleiben in X-Richtung; die Breiten addieren sich in Y.
+    total_length_pt = max(float(p.mediabox.width) * p.user_unit for p in pages)
+    total_width_pt = sum(float(p.mediabox.height) * p.user_unit for p in pages) + gap_pt * (len(pages) - 1)
+    if total_width_pt > MAX_WIDTH_MM * MM_TO_PT:
+        parser.error(f"Die Gesamtbreite von {total_width_pt / MM_TO_PT:.2f} mm überschreitet {MAX_WIDTH_MM:g} mm.")
 
-    total_width_cm = total_width_pt / CM_TO_PT
-    max_height_cm = max_height_pt / CM_TO_PT
-    print(f"Berechnete Zielgröße: {total_width_cm:.2f} cm x {max_height_cm:.2f} cm (inkl. {GAP_MM} mm Spalt)")
+    print(f"Berechnete Zielgröße: {total_length_pt / MM_TO_PT:.2f} mm Länge x "
+          f"{total_width_pt / MM_TO_PT:.2f} mm Breite (inkl. {GAP_MM} mm Spalt)")
 
     # 4. Neues Zieldokument mit den berechneten Maßen anlegen
     writer = PdfWriter()
-    target_page = writer.add_blank_page(width=total_width_pt, height=max_height_pt)
+    target_page = writer.add_blank_page(width=total_length_pt, height=total_width_pt)
 
-    current_x = 0.0
-    gap_centers_x = []
+    current_y = total_width_pt
+    gap_centers_y = []
 
     # 5. Einzelne PDFs nebeneinander auf der Zielseite platzieren
     for i, p in enumerate(pages):
-        p_width = float(p.mediabox.width)
-        p.add_transformation(Transformation().translate(tx=current_x, ty=0))
-        target_page.merge_page(p)
-        current_x += p_width
+        unit = p.user_unit
+        current_y -= float(p.mediabox.height) * unit
+        transform = Transformation().scale(unit).translate(
+            tx=-float(p.mediabox.left) * unit,
+            ty=current_y - float(p.mediabox.bottom) * unit
+        )
+        target_page.merge_transformed_page(p, transform)
 
-        # Falls noch ein weiteres PDF folgt, Spaltmitte für Schnittmarken speichern
         if i < len(pages) - 1:
-            gap_centers_x.append(current_x + (gap_pt / 2.0))
-            current_x += gap_pt
+            gap_centers_y.append(current_y - gap_pt / 2.0)
+            current_y -= gap_pt
 
     # 6. Schnittmarken-Ebene über die Spalten legen
-    if gap_centers_x:
-        marks_page = create_marks_overlay(total_width_pt, max_height_pt, gap_centers_x)
+    if gap_centers_y:
+        marks_page = create_marks_overlay(total_length_pt, total_width_pt, gap_centers_y)
         target_page.merge_page(marks_page)
 
     # 7. Metadaten (Titel, Autor etc.) aus der ersten Datei übernehmen
     if readers[0].metadata:
         writer.add_metadata(readers[0].metadata)
-
-    # Ausgabepfad im selben Ordner wie die erste ausgewählte Datei festlegen
-    output_dir = os.path.dirname(files[0])
-    final_output_path = os.path.join(output_dir, OUTPUT_FILENAME)
-    temp_output_path = os.path.join(output_dir, "temp_" + OUTPUT_FILENAME)
 
     # 8. Zusammengefügtes PDF speichern
     save_target = temp_output_path if convert_to_outlines else final_output_path

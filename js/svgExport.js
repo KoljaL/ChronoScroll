@@ -52,7 +52,6 @@ window.CronoVector = (function() {
       `  .kw-text { font-size: ${2 * (state.calendarWeekTextSize || 1)}mm; font-weight: bold; fill: ${state.calendarWeekTextColor || '#64748b'}; }`,
       `  .holiday-text { font-size: 2.1mm; font-style: italic; fill: #1e293b; text-anchor: end; }`,
       `  .grid-line { stroke: ${state.colorGrid}; stroke-width: ${state.lineGrid}mm; }`,
-      `  .border-line { stroke: ${state.colorBorder || '#0f172a'}; stroke-width: ${state.lineBorder}mm; fill: none; }`,
       `</style>`,
       `<g id="background">`,
       `  <rect x="0" y="0" width="${wMm}" height="${hMm}" fill="${state.paperColor || '#ffffff'}"/>`,
@@ -221,10 +220,6 @@ window.CronoVector = (function() {
         }
       }
       svg.push('  </g>');
-    }
-    // Rahmen
-    if (state.designStyle !== 'zen') {
-      svg.push(design ? `  <rect x="0" y="0" width="${wMm}" height="${hMm}" fill="none" stroke="${state.colorText}" stroke-width="${state.lineBorder}"/>` : `  <rect x="0" y="0" width="${wMm}" height="${hMm}" class="border-line"/>`);
     }
     const cropStyle = ['none', 'corners', 'lines'].includes(state.cropMarkStyle)
       ? state.cropMarkStyle

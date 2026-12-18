@@ -124,6 +124,10 @@ test('PDF export places day 16 in the second half without changing the roll size
     x === 360 && nearlyEqual(y, 14 * geo.hDayMm) &&
     width === 70 && nearlyEqual(height, geo.hDayMm) && style === 'D'
   ));
+  assert.ok(!exportedDoc.rects.some(([x, y, width, height, style]) =>
+    x === 0 && y === 0 && nearlyEqual(width, geo.lTotalMm) &&
+    nearlyEqual(height, geo.hVisibleMm) && style === 'D'
+  ));
 });
 
 test('PDF crop marks are limited to the visible window edges', () => {

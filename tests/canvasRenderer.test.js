@@ -231,8 +231,10 @@ test('canvas preview draws day 16 in the second half of its month', () => {
 });
 
 test('preview alignment keeps an oversized plate scrollable and the roll left-aligned', () => {
+  const outerRects = [];
   const drawContext = {
-    save() {}, restore() {}, scale() {}, fillRect() {}, strokeRect() {},
+    save() {}, restore() {}, scale() {}, fillRect() {},
+    strokeRect(...args) { outerRects.push(args); },
     setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
     fillText() {}, measureText(text) { return { width: String(text).length * 6 }; }
   };
@@ -262,6 +264,10 @@ test('preview alignment keeps an oversized plate scrollable and the roll left-al
   state.viewMode = 'plate';
   context.window.CronoCanvas.render(canvas, container, state);
   assert.equal(canvas.style.marginInline, 'auto');
+
+  assert.ok(!outerRects.some(([x, y, width, height]) =>
+    x === 0 && y === 0 && width > 500 && height > 0
+  ));
 });
 
 test('roll preview places the QR after the configured gap and reports insufficient space', () => {
